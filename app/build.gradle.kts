@@ -111,12 +111,26 @@ android {
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"Swel-\"")
     }
 
+    // A local build can be cut to the ABIs of the device it is tested on —
+    // `bitchord.abis=arm64-v8a` in ~/.gradle/gradle.properties — which skips
+    // the other ABIs' native builds and the universal APK. Every ABI and the
+    // universal APK multiply both, and on a laptop that is gigabytes of
+    // app/build and app/.cxx per variant. Unset (CI, releases): all of them.
+    val localAbis = (findProperty("bitchord.abis") as String?)
+        ?.split(',')
+        ?.map(String::trim)
+        ?.filter(String::isNotEmpty)
+        ?.takeIf { it.isNotEmpty() }
     splits {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
-            isUniversalApk = true
+            if (localAbis != null) {
+                include(*localAbis.toTypedArray())
+            } else {
+                include("armeabi-v7a", "arm64-v8a", "x86_64")
+            }
+            isUniversalApk = localAbis == null
         }
     }
 

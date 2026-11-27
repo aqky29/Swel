@@ -83,7 +83,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // The shared trackers report model failures and their timings through
         // this; with no sink they went nowhere on the phone, which is how a
         // beat model that found nothing went unnoticed.
-        AnalysisLog.install { message, error -> Log.w(TAG, message, error) }
+        AnalysisLog.install { message, error -> Log.w(TAG, message, error); timingLog(message) } // TEMP(automix-timing)
         AutomixModels.install(context)
     }
 
@@ -639,7 +639,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         durationSeconds: Double,
         rendition: AudioCache.Rendition,
     ): TrackAnalysis? {
-        fun openSource(): MediaDataSource? = cache.renditionDataSource(uri, rendition)
+        fun openSource(): MediaDataSource? = BlockBufferedSource(cache.renditionDataSource(uri, rendition))
 
         // Same guard the whole-track pass applies, for the same reason: a
         // sibling rendition can be a different cut, and a beat grid borrowed
@@ -851,11 +851,18 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * decode is not re-decoded on every tick for the rest of the session.
      */
     private fun copyToRead(trackId: String, uri: Uri, durationSeconds: Double): Copy? {
+        // Block-buffered either way: the extractor reads a packet at a time, and
+        // through the cache every one of those small reads pays the cache's
+        // whole lookup; see [BlockBufferedSource].
         if (LocalAudioSource.isLocal(uri)) {
-            return Copy(key = uri.toString(), rendition = null) { LocalAudioSource.open(resolver, uri) }
+            return Copy(key = uri.toString(), rendition = null) {
+                LocalAudioSource.open(resolver, uri)?.let(::BlockBufferedSource)
+            }
         }
         val rendition = chooseRendition(trackId, uri, durationSeconds) ?: return null
-        return Copy(key = rendition.key, rendition = rendition) { cache.renditionDataSource(uri, rendition) }
+        return Copy(key = rendition.key, rendition = rendition) {
+            BlockBufferedSource(cache.renditionDataSource(uri, rendition))
+        }
     }
 
     /**
@@ -929,25 +936,39 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     private class Structural(
         val features: TrackFeatures.Features?,
         val decodedShort: Boolean = false,
+        /** The model windows' stereo audio, captured by the same decode; see [structure]. */
+        val windows: List<AudioDecoder.CapturedWindow> = emptyList(),
     )
 
     /**
-     * Decodes the whole track and reduces it to DSP features.
+     * Decodes the whole track and reduces it to DSP features, capturing the
+     * stereo audio of each of [windows] on the way past.
+     *
+     * The windows ride along because the models need them and this decode
+     * already passes over every one: decoding each again on its own meant
+     * reopening the file and seeking back into it, and on a cached WebM that
+     * cost more than the rest of the analysis put together — measured on a
+     * phone, 80 s of a 149 s pass, with the deepest windows at 17–26 s apiece.
      *
      * A method rather than a block in [analyze] for a reason that is about memory, not tidiness —
      * see the call site. Everything it decodes is dead by the time it returns, and returning is
-     * what makes that true of the heap as well as of the program.
+     * what makes that true of the heap as well as of the program. The captured
+     * windows are what survives, and they are held off the Java heap.
      */
     private fun structure(
         trackId: String,
         uri: Uri,
         copy: Copy,
         effectiveDuration: Double,
+        windows: List<Pair<Double, Double>>,
     ): Structural {
         val structRate = TrackFeatures.sampleRate
-        val decoded = copy.open()?.use { AudioDecoder.decodeRegion(it, 0.0, effectiveDuration) { stopped } }
-            ?: return Structural(null)
-        val (pcm, _) = decoded
+        val structStartedAt = SystemClock.elapsedRealtime()
+        val decoded = copy.open()?.use {
+            AudioDecoder.decodeWithWindows(it, 0.0, effectiveDuration, windows) { stopped }
+        } ?: return Structural(null)
+        val pcm = decoded.pcm
+        val structDecodedAt = SystemClock.elapsedRealtime()
 
         // A decode that stops early is indistinguishable, downstream, from a
         // track that simply goes quiet: [TrackFeatures] is handed the
@@ -1017,8 +1038,16 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         } else {
             pcm.samples
         }
-
-        return Structural(TrackFeatures.analyze(samples, effectiveDuration))
+        val structResampledAt = SystemClock.elapsedRealtime()
+        val structFeatures = TrackFeatures.analyze(samples, effectiveDuration)
+        // TEMP(automix-timing): cost of the whole-track DSP pass.
+        timingLog(
+            "timing structure: decode ${structDecodedAt - structStartedAt}ms " +
+                "resample ${structResampledAt - structDecodedAt}ms " +
+                "dsp ${SystemClock.elapsedRealtime() - structResampledAt}ms " +
+                "(${pcm.sampleRate.toInt()}Hz, ${"%.1f".format(Locale.ROOT, decodedSeconds)}s)",
+        )
+        return Structural(structFeatures, windows = decoded.windows)
     }
 
     /**
@@ -1028,6 +1057,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * merely absent, and the only one that counts as a strike.
      */
     private fun analyze(trackId: String, uri: Uri, durationSeconds: Double): WholeTrack {
+        val analyzeStartedAt = SystemClock.elapsedRealtime()
         val copy = copyToRead(trackId, uri, durationSeconds) ?: return WholeTrack(null)
         // Recorded before the outcome is known, because what this gates is
         // whether a *written-off* track is worth reopening, and the answer is
@@ -1046,11 +1076,26 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             return WholeTrack(empty(trackId, 0.0))
         }
 
+        // Where the models will look (Pass 2, below), decided up front so the one decode Pass 1
+        // makes can capture those windows as it passes them. The models read the opening and the
+        // ending only: a transition only ever reads the tail of the outgoing track and the head of
+        // the incoming one, and a track is both of those at different moments. Both models read
+        // the same captured window, so its stereo buffer is paid for once. The spans match the
+        // loop mix's searches: its incoming loop is looked for in the first 45 s, its outgoing one
+        // in the last 60.
+        val span = modelWindowSeconds()
+        // Spans that the windows tile exactly, overlaps included: one window more
+        // here is a whole extra pass of both models.
+        val headEnd = minOf(effectiveDuration, HEAD_MODEL_WINDOWS * span - (HEAD_MODEL_WINDOWS - 1) * WINDOW_OVERLAP_SECONDS)
+        val tailStart = max(0.0, effectiveDuration - (TAIL_MODEL_WINDOWS * span - (TAIL_MODEL_WINDOWS - 1) * WINDOW_OVERLAP_SECONDS))
+        val windows = modelWindows(headEnd, tailStart, effectiveDuration, span)
+
         // Pass 1 (Phase 1, DSP-only): the analyzer needs the whole track — the energy curve,
         // phrase structure and mix-out anchor all read the tail, not just a window of it — at its
         // own low sample rate, so this is a much smaller decode than a full-rate pass would be.
         //
-        // In a frame of its own, and handing back only the features, because of what it allocates
+        // In a frame of its own, and handing back only the features and the captured windows,
+        // because of what it allocates
         // to get them: the whole track decoded to mono at the container's rate (35 MB for a
         // 3.5-minute song) plus the resampled copy the DSP reads (8 MB). Neither is touched again
         // after this line, but a local holding either stays reachable to the end of the method, and
@@ -1059,7 +1104,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // held while the models ran, in a process that was reaching a 256 MB heap limit and had
         // died on it. Returning is what releases them — a `val` cannot be nulled, and a narrower
         // scope alone does not make ART treat one as dead.
-        val structural = structure(trackId, uri, copy, effectiveDuration)
+        val structural = structure(trackId, uri, copy, effectiveDuration, windows)
         // A party started while Pass 1 was decoding. Dropped as "no result"
         // rather than as a failure — the track was never measured, so nothing
         // should be recorded against it and nothing should stop it being
@@ -1073,28 +1118,22 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         val features = structural.features ?: return WholeTrack(empty(trackId, effectiveDuration))
 
         // Pass 2 (Phases 2 and 3, models): the Beat This! grid and the open-unmix vocal mask, over
-        // the opening and the ending only. A transition only ever reads the tail of the outgoing
-        // track and the head of the incoming one, and a track is both of those at different
-        // moments, so the middle is never decoded for this. Both models read the same decoded
-        // window, so its stereo buffer is paid for once. The spans match the loop mix's searches:
-        // its incoming loop is looked for in the first 45 s, its outgoing one in the last 60.
-        val span = modelWindowSeconds()
-        // Spans that the windows tile exactly, overlaps included: one window more
-        // here is a whole extra pass of both models.
-        val headEnd = minOf(effectiveDuration, HEAD_MODEL_WINDOWS * span - (HEAD_MODEL_WINDOWS - 1) * WINDOW_OVERLAP_SECONDS)
-        val tailStart = max(0.0, effectiveDuration - (TAIL_MODEL_WINDOWS * span - (TAIL_MODEL_WINDOWS - 1) * WINDOW_OVERLAP_SECONDS))
+        // the windows Pass 1 captured, one at a time.
         val regions = ArrayList<Region>()
-        for ((from, to) in modelWindows(headEnd, tailStart, effectiveDuration, span)) {
+        for (captured in structural.windows) {
             // Checked between windows: an abort leaves a window missing, which
             // is indistinguishable from one the models found nothing in — and
             // that would be published, and persisted, with the DSP estimate
             // standing in. A result assembled out of a half-finished analysis
             // is worse than none.
             if (stopped) return WholeTrack(null)
-            region(openSource, from, to, features)?.let(regions::add)
+            capturedRegion(captured, features)?.let(regions::add)
+            captured.release()
         }
         if (stopped) return WholeTrack(null)
 
+        // TEMP(automix-timing)
+        timingLog("timing whole pass $trackId: ${SystemClock.elapsedRealtime() - analyzeStartedAt}ms, ${regions.size} windows")
         val beats = seamBeats(regions)
         val headSide = beatSide(beats, 0.0, headEnd)
         val tailSide = beatSide(beats, tailStart, effectiveDuration)
@@ -1274,10 +1313,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
     /**
      * Decodes one stereo region and runs both models over it, returning only their results.
      *
-     * The point of the function boundary is the audio: the stereo buffer, its mono mix and the
-     * resampled copies are all local, so they become collectible the moment this returns rather
-     * than staying live until the whole analysis finishes. A 30 s stereo region is several
-     * megabytes before either model's own working set is counted.
+     * Only the head pass still decodes a window of its own: it runs before the rest of the file
+     * is on disk, so there is no whole-track decode for it to ride along with. The whole-track
+     * pass captures its windows during Pass 1 and goes through [capturedRegion] instead.
      *
      * Null, or a null field, means "no model evidence for this window" — a codec that will not
      * configure, a region too short, a missing model — which [analyze] already falls back on.
@@ -1302,14 +1340,54 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
                 return null
             }
         val (stereo, actualStart) = decoded
+        return analyzeRegion(stereo, actualStart, startSeconds, endSeconds, features, deriveFeatures)
+    }
+
+    /**
+     * Runs both models over a window Pass 1 captured.
+     *
+     * A function of its own so the planar float copy [AudioDecoder.CapturedWindow.toStereo] makes
+     * — about 8 MB for a window at 48 kHz — is released when it returns, before the next window's
+     * is made, rather than the two overlapping in a loop variable.
+     */
+    private fun capturedRegion(
+        captured: AudioDecoder.CapturedWindow,
+        features: TrackFeatures.Features,
+    ): Region? {
+        val stereo = captured.toStereo() ?: run {
+            Log.d(TAG, "Window [${captured.from}, ${captured.to}) captured nothing")
+            return null
+        }
+        return analyzeRegion(stereo, captured.start, captured.from, captured.to, features, deriveFeatures = false)
+    }
+
+    /**
+     * Runs both models over one decoded stereo window, returning only their results.
+     *
+     * The point of the function boundary is the audio: the stereo buffer, its mono mix and the
+     * resampled copies are all local, so they become collectible the moment this returns rather
+     * than staying live until the whole analysis finishes. A 30 s stereo region is several
+     * megabytes before either model's own working set is counted.
+     *
+     * [actualStart] is where the audio really begins on the track's timeline; [startSeconds] and
+     * [endSeconds] are only what was asked for, for the log.
+     */
+    private fun analyzeRegion(
+        stereo: AudioDecoder.StereoPcm,
+        actualStart: Double,
+        startSeconds: Double,
+        endSeconds: Double,
+        features: TrackFeatures.Features?,
+        deriveFeatures: Boolean,
+    ): Region? {
         if (stereo.left.size < stereo.sampleRate) {
-            // And this one is a container that parsed fine and yielded under a
-            // second of audio — a decode that started and ran out, not one that
-            // never started.
+            // A container that parsed fine and yielded under a second of audio
+            // — a decode that started and ran out, not one that never started.
             Log.d(TAG, "Region [$startSeconds, $endSeconds) decoded ${stereo.left.size} frames; too few")
             return null
         }
 
+        val regionStartedAt = SystemClock.elapsedRealtime()
         val seconds = stereo.left.size / stereo.sampleRate
         // In a frame of its own so the full-rate mono downmix is released before either model runs.
         // It is 23 MB for this window at 48 kHz — the same size as each of the two channels it
@@ -1318,16 +1396,30 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // `vocalMask` below, which is where the analysis allocates most heavily and where the
         // process was dying. Same reasoning [derived] already had, one level further out.
         val inputs = regionInputs(stereo, seconds, deriveFeatures)
+        val inputsAt = SystemClock.elapsedRealtime()
 
         val vocalValues = if (features != null) vocalValues(stereo) else null
+        val vocalAt = SystemClock.elapsedRealtime()
+        val grid = inputs.forModel?.let { tracker.track(it, offsetSeconds = actualStart) }
+        val beatAt = SystemClock.elapsedRealtime()
+        val mask = if (features != null && vocalValues != null) vocalMask(vocalValues, features, actualStart) else null
+        val level = if (features != null) levelCurve(stereo, actualStart) else null
+        val doneAt = SystemClock.elapsedRealtime()
+        // TEMP(automix-timing): per-stage cost of one model window.
+        timingLog(
+            "timing region ${"%.1f".format(Locale.ROOT, startSeconds)}s: " +
+                "inputs ${inputsAt - regionStartedAt}ms vocal ${vocalAt - inputsAt}ms beat ${beatAt - vocalAt}ms " +
+                "mask+level ${doneAt - beatAt}ms total ${doneAt - regionStartedAt}ms " +
+                "(${stereo.sampleRate.toInt()}Hz, ${"%.1f".format(Locale.ROOT, seconds)}s from ${"%.2f".format(Locale.ROOT, actualStart)}s)",
+        )
         return Region(
-            grid = inputs.forModel?.let { tracker.track(it, offsetSeconds = actualStart) },
-            vocalMask = if (features != null && vocalValues != null) vocalMask(vocalValues, features, actualStart) else null,
+            grid = grid,
+            vocalMask = mask,
             seconds = seconds,
             features = inputs.derived,
             start = actualStart,
             vocalWindow = vocalValues?.let { CurveWindow(actualStart, VocalSpectrogram.frameRate, it) },
-            levelWindow = if (features != null) levelCurve(stereo, actualStart) else null,
+            levelWindow = level,
         )
     }
 
@@ -1641,4 +1733,14 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
          */
         const val HEAD_RETRY_GROWTH = 2
     }
+}
+
+/**
+ * TEMP(automix-timing): System.out rather than Log, because release and
+ * benchmark builds strip every android.util.Log call (proguard-rules.pro); ART
+ * still forwards System.out to logcat under the tag System.out. These timings
+ * are wanted from the R8 build.
+ */
+private fun timingLog(message: String) {
+    System.out.println("AutomixTiming: $message")
 }

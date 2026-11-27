@@ -30,6 +30,7 @@ import android.media.MediaFormat
 import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.ceil
 import kotlin.math.max
 
 /**
@@ -140,6 +141,123 @@ object AudioDecoder {
             toStereo(buffer, info, channels, left, right)
         } ?: return null
         return StereoPcm(flatten(left), flatten(right), decoded.first) to decoded.second
+    }
+
+    /**
+     * Stereo audio for one span of a longer decode, captured as the decode
+     * passes over it.
+     *
+     * Held as interleaved 16-bit in a direct buffer, which is what the codec
+     * hands out anyway: a quarter of planar float and off the Java heap, where
+     * the whole-track mono decode running alongside it already lives. Converted
+     * to [StereoPcm] only when its window is analysed, one window at a time.
+     */
+    class CapturedWindow internal constructor(val from: Double, val to: Double) {
+        private var samples: java.nio.ShortBuffer? = null
+        private var rate = 0
+        private var full = false
+
+        /** Track time of the first captured frame, or -1 when nothing landed in the window. */
+        var start = -1.0
+            private set
+
+        internal fun capture(buffer: ByteBuffer, info: MediaCodec.BufferInfo, channels: Int, sampleRate: Int) {
+            if (full || sampleRate <= 0) return
+            val safeChannels = max(1, channels)
+            val frames = info.size / (2 * safeChannels)
+            if (frames <= 0) return
+            val firstTime = info.presentationTimeUs / 1_000_000.0
+            // The frames of this buffer that fall inside [from, to).
+            val begin = ceil((from - firstTime) * sampleRate).toLong().coerceIn(0L, frames.toLong()).toInt()
+            val end = ceil((to - firstTime) * sampleRate).toLong().coerceIn(0L, frames.toLong()).toInt()
+            if (end <= begin) return
+
+            val into = samples ?: run {
+                rate = sampleRate
+                start = firstTime + begin.toDouble() / sampleRate
+                val capacity = ceil((to - from) * sampleRate).toInt() + 2
+                ByteBuffer.allocateDirect(capacity * 2 * Short.SIZE_BYTES)
+                    .order(ByteOrder.nativeOrder())
+                    .asShortBuffer()
+                    .also { samples = it }
+            }
+            // A rate change mid-stream would break the window's own timeline;
+            // what was captured before it stands.
+            if (sampleRate != rate) {
+                full = true
+                return
+            }
+            val count = minOf(end - begin, into.remaining() / 2)
+            if (count <= 0) {
+                full = true
+                return
+            }
+            val source = buffer.duplicate().apply {
+                order(ByteOrder.LITTLE_ENDIAN)
+                position(info.offset + begin * safeChannels * 2)
+                limit(info.offset + (begin + count) * safeChannels * 2)
+            }.asShortBuffer()
+            if (safeChannels == 2) {
+                into.put(source)
+            } else {
+                // Mono widened to both sides, anything wider cut to its first
+                // two channels, as decodeRegionStereo does and for its reason.
+                for (frame in 0 until count) {
+                    val left = source.get(frame * safeChannels)
+                    into.put(left)
+                    into.put(if (safeChannels > 1) source.get(frame * safeChannels + 1) else left)
+                }
+            }
+        }
+
+        /** The captured audio as planar float, or null when nothing was captured. */
+        fun toStereo(): StereoPcm? {
+            val buffer = samples ?: return null
+            val frames = buffer.position() / 2
+            if (frames <= 0 || rate <= 0) return null
+            val left = FloatArray(frames)
+            val right = FloatArray(frames)
+            for (frame in 0 until frames) {
+                left[frame] = buffer.get(frame * 2) / 32768f
+                right[frame] = buffer.get(frame * 2 + 1) / 32768f
+            }
+            return StereoPcm(left, right, rate.toDouble())
+        }
+
+        /** Lets go of the captured audio once its window has been analysed. */
+        fun release() {
+            samples = null
+            full = true
+        }
+    }
+
+    /** What [decodeWithWindows] produced: the region as mono, plus each requested window in stereo. */
+    class WholeDecode(val pcm: Pcm, val start: Double, val windows: List<CapturedWindow>)
+
+    /**
+     * As [decodeRegion], but also capturing [windows] (track-time spans, in
+     * seconds) in stereo as the decode passes over them.
+     *
+     * One pass where analysis used to make one per window plus one for the
+     * whole track. Every later window had to be found again by seeking, and
+     * through the cache a seek into a WebM is most of what decoding a window
+     * cost; reading the same bytes six times over was most of what analysing
+     * a track cost.
+     */
+    fun decodeWithWindows(
+        source: MediaDataSource,
+        startSeconds: Double,
+        endSeconds: Double,
+        windows: List<Pair<Double, Double>>,
+        abort: () -> Boolean = { false },
+    ): WholeDecode? {
+        val chunks = ArrayList<FloatArray>()
+        val captured = windows.map { (from, to) -> CapturedWindow(from, to) }
+        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
+            chunks += toMono(buffer, info, channels)
+            for (window in captured) window.capture(buffer, info, channels, rate)
+        } ?: return null
+        return WholeDecode(Pcm(flatten(chunks), decoded.first), decoded.second, captured)
     }
 
     /**
