@@ -221,12 +221,14 @@ half4 materialColor(float2 coord) {
     // blur it picks up the blurred colour and shows as a pale line around corners and over
     // photos. Over a black page it is black either way, so dropping it changes nothing there.
     float key = 0.0;
+    // Outside the shape nothing is drawn, so stop before the ring's second field evaluation:
+    // every pixel there has depth < 0 and would otherwise pay for it only to be discarded.
+    if (coverage <= 0.0 && key <= .000001) return half4(0.0);
     float ring = 0.0;
     if (depth < 22.0 * density) {
         float shifted = liquidFieldGradient(p - float2(0.0, 8.0 * density)).x;
         ring = nativeGlassRingCoverage(shifted, coverage, density);
     }
-    if (coverage <= 0.0 && key <= .000001) return half4(0.0);
 
     float3 original = glassSample(coord);
     // The reference's glass is drawn over dark pages. Over a bright one the lens drags bright
@@ -307,8 +309,16 @@ uniform float4 shape2;
 uniform float4 shape3;
 uniform float4 shapeAlpha;
 uniform float3 mergeDistances;
+uniform float farGuard;
 float3 groupShapeField(float2 point, float4 s, float a) {
     if (a <= 0.02 || s.z <= 0.0 || s.w <= 0.0) return float3(100000.0, 0.0, 0.0);
+    // A capsule this far away cannot touch the pixel: past [farGuard] its field is only ever
+    // the larger side of a union that has stopped blending, or of a pixel with no coverage, so
+    // the distance to its box stands in for it and the polynomial field is skipped. The box
+    // distance is never more than the true field, and both are past the guard.
+    float2 q = abs(point - s.xy) - s.zw;
+    float far = length(max(q, 0.0));
+    if (far > farGuard) return float3(far, nativeGlassSafeNormal(max(q, 0.0) * sign(point - s.xy)));
     float r = min(s.z, s.w);
     float3 f = nativeGlassRoundedField(point - s.xy, s.zw, float2(r), 0.5);
     float fade = 1.0 - a;

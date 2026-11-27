@@ -6,6 +6,7 @@ import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import kotlin.math.max
 import kotlin.math.min
 
@@ -58,6 +59,61 @@ internal class MorphSurfaceState {
 
   /** False draws the face with no rim, for glass that sits under another surface's rim. */
   var rimEnabled = true
+}
+
+/**
+ * One resting control's last material effect, reused while nothing it was built from changed.
+ *
+ * The resting renderer is shared by every control, so the cache lives with each control rather
+ * than in the renderer. An effect copies the shader's uniforms when it is made, so a reused one
+ * still draws exactly what it drew before; handing the layer the same object also lets HWUI keep
+ * the filter it built for it instead of rebuilding it on every pass through the layer block.
+ */
+internal class MorphRestingEffectCache {
+  private val key = FloatArray(KeySize)
+  private val last = FloatArray(KeySize)
+  private var lastRenderer: MorphRenderer? = null
+  private var effect: androidx.compose.ui.graphics.RenderEffect? = null
+
+  /** [MorphRenderer.prepareResting] plus [MorphRenderer.materialEffect], skipped when unchanged. */
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  fun effect(
+    renderer: MorphRenderer,
+    state: MorphSurfaceState,
+    nodeLeft: Float,
+    nodeTop: Float,
+    nodeWidth: Float,
+    nodeHeight: Float,
+  ): androidx.compose.ui.graphics.RenderEffect {
+    var i = 0
+    fun put(v: Float) { key[i++] = v }
+    fun put(b: Boolean) = put(if (b) 1f else 0f)
+    with(state) {
+      put(incoming.left); put(incoming.top); put(incoming.right); put(incoming.bottom)
+      put(source.left); put(source.top); put(source.right); put(source.bottom)
+      put(hasSource); put(radiusX); put(radiusY); put(sourceRadius); put(smoothing)
+      put(lockedFieldStep); put(lensHeight); put(lensAmount); put(materialProgress)
+      put(surfaceOpacity); put(dark); put(solid); put(controlBlur); put(hasControlTint)
+      // Split so each half is an exact float; a tint packed whole could read as NaN.
+      put((controlTint ushr 16).toFloat()); put((controlTint and 0xFFFF).toFloat())
+      put(pressX); put(pressY); put(pressRadius); put(poolGain); put(pressLift); put(rimLift)
+      put(lensScale); put(rimEnabled)
+    }
+    put(nodeLeft); put(nodeTop); put(nodeWidth); put(nodeHeight)
+
+    val cached = effect
+    if (cached != null && renderer === lastRenderer && key.contentEquals(last)) return cached
+    key.copyInto(last)
+    lastRenderer = renderer
+    renderer.prepareResting(state)
+    return renderer.materialEffect(state, nodeLeft, nodeTop, nodeWidth, nodeHeight)
+      .asComposeRenderEffect()
+      .also { effect = it }
+  }
+
+  private companion object {
+    const val KeySize = 36
+  }
 }
 
 /**

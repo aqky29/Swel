@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -59,6 +58,7 @@ internal fun MorphRestingGlass(
     val density = LocalDensity.current
     val renderer = remember(density.density) { MorphRenderers.resting(density.density) }
     val state = remember { MorphSurfaceState() }
+    val effectCache = remember { MorphRestingEffectCache() }
     val margin = with(density) { RestingMargin.roundToPx() }
     // Where this space sits in the root; the backdrop is drawn from the root's origin.
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -116,9 +116,7 @@ internal fun MorphRestingGlass(
                     state.controlBlur = frostDp
                     state.hasControlTint = bodyArgb != null
                     state.controlTint = bodyArgb ?: 0
-                    renderer.prepareResting(state)
-                    renderEffect = renderer.materialEffect(state, 0f, 0f, width, height)
-                        .asComposeRenderEffect()
+                    renderEffect = effectCache.effect(renderer, state, 0f, 0f, width, height)
                 }
                 .drawBehind {
                     @Suppress("UNUSED_VARIABLE")

@@ -48,6 +48,9 @@ internal class MorphGroupGlass {
     }
     shader.setFloatUniform("shapeAlpha", alphas[0], alphas[1], alphas[2], alphas[3])
     shader.setFloatUniform("mergeDistances", mergeK01, mergeK12, mergeKAcc)
+    // Past this a capsule cannot change the pixel: wider than any blend between two capsules,
+    // plus the 8dp the rim's second field reads below the pixel, plus slack.
+    shader.setFloatUniform("farGuard", max(mergeK01, max(mergeK12, mergeKAcc)) + FarGuardDp * density)
 
     shader.setFloatUniform("nodeOrigin", 0f, 0f)
     shader.setFloatUniform("sampleExtent", width, height)
@@ -89,6 +92,9 @@ internal class MorphGroupGlass {
 
   companion object {
     const val ShapeCount = 4
+
+    /** Slack past the widest merge before a capsule's field is skipped; covers the rim's 8dp. */
+    private const val FarGuardDp = 12f
 
     /** Below this a shape is on its way out and does not set the lens. */
     private const val Present = .5f

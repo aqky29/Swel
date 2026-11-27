@@ -281,6 +281,7 @@ import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.liquidglass.LiquidGlassBackdropState
 import com.music.bitchord.ui.components.liquidglass.LocalLiquidGlassBackdropState
 import com.music.bitchord.ui.components.liquidglass.LocalSwellGlass
 import com.music.bitchord.ui.components.liquidglass.liquidGlassBackdropSource
@@ -3067,26 +3068,11 @@ private fun BitChordApp(
                             if (glassActive) {
                                 val lgbState = LocalLiquidGlassBackdropState.current
                                 val windowBg = MaterialTheme.colorScheme.background
-                                Modifier
-                                    // Not under "reduce dynamic blur": nothing
-                                    // samples the layer then, and recording a
-                                    // whole page into one for no reader is the
-                                    // cost that setting exists to remove.
-                                    .then(
-                                        if (glassSamplesBackdrop) {
-                                            Modifier
-                                                .layerBackdrop(appBackdrop)
-                                                .then(
-                                                    if (lgbState != null) {
-                                                        Modifier.liquidGlassBackdropSource(lgbState, windowBg)
-                                                    } else {
-                                                        Modifier
-                                                    },
-                                                )
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
+                                // Not under "reduce dynamic blur": nothing
+                                // samples the layer then, and recording a
+                                // whole page into one for no reader is the
+                                // cost that setting exists to remove.
+                                (if (glassSamplesBackdrop) glassBackdropSource(appBackdrop, lgbState, windowBg) else Modifier)
                                     // Every page's scroll passes through here, so
                                     // the glass bar collapses on all of them
                                     // without each one having to know about it.
@@ -6363,6 +6349,23 @@ private val OnboardingDismissEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
 private fun tween(durationMillis: Int) =
     androidx.compose.animation.core.tween<Float>(durationMillis)
+
+/**
+ * Records the page for the glass to sample. Swell's glass reads the [LocalLiquidGlassBackdropState]
+ * alone; the Kyant [appBackdrop] is read only by surfaces drawn while glass is off, so recording
+ * the page into both was a second full-screen layer and background fill every frame for no
+ * reader. Kept out of [BitChordApp], which sits at the JVM's 64KB method limit.
+ */
+private fun glassBackdropSource(
+    appBackdrop: LayerBackdrop,
+    lgbState: LiquidGlassBackdropState?,
+    windowBg: Color,
+): Modifier =
+    if (lgbState != null) {
+        Modifier.liquidGlassBackdropSource(lgbState, windowBg)
+    } else {
+        Modifier.layerBackdrop(appBackdrop)
+    }
 
 @Composable
 private fun LibrarySort.localizedLabel(): String = when (this) {

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.components.liquidglass.morph.MorphPress
 import com.music.bitchord.ui.components.liquidglass.morph.MorphRenderers
+import com.music.bitchord.ui.components.liquidglass.morph.MorphRestingEffectCache
 import com.music.bitchord.ui.components.liquidglass.morph.MorphSurfaceState
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -358,11 +359,22 @@ class SharedGlassBackdrop internal constructor(
     private var recordedRegion = Rect.Zero
     private var recordedSource = Rect.Zero
 
+    /**
+     * Skala resolusi rekaman + blur. Blur besar sudah membuang semua detail yang hilang di
+     * sepertiga resolusi, jadi cukup [SHARED_RESOLUTION_SCALE_LOW]; blur kecil tetap di
+     * [SHARED_RESOLUTION_SCALE] agar peregangan tidak menambah kelembutan yang tidak diminta.
+     */
+    private val resolutionScale = if (blurRadiusPx >= SHARED_LOW_SCALE_MIN_BLUR_PX) {
+        SHARED_RESOLUTION_SCALE_LOW
+    } else {
+        SHARED_RESOLUTION_SCALE
+    }
+
     init {
         if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Vibrancy lewat colorFilter layer (satu blit dengan hasil blur), bukan efek rantai
             // terpisah yang menambah satu render pass offscreen penuh.
-            val radius = blurRadiusPx * SHARED_RESOLUTION_SCALE
+            val radius = blurRadiusPx * resolutionScale
             layer.colorFilter = createVibrancyColorFilter(saturation)
             layer.renderEffect = if (radius > 0.5f) {
                 AndroidRenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
@@ -383,11 +395,11 @@ class SharedGlassBackdrop internal constructor(
         if (region == recordedRegion && source == recordedSource) return
         with(scope) {
             val size = IntSize(
-                ceil(region.width * SHARED_RESOLUTION_SCALE).toInt(),
-                ceil(region.height * SHARED_RESOLUTION_SCALE).toInt()
+                ceil(region.width * resolutionScale).toInt(),
+                ceil(region.height * resolutionScale).toInt()
             )
             layer.record(size) {
-                scale(SHARED_RESOLUTION_SCALE, pivot = Offset.Zero) {
+                scale(resolutionScale, pivot = Offset.Zero) {
                     translate(left = source.left - region.left, top = source.top - region.top) {
                         drawLayer(backdropState.contentLayer)
                     }
@@ -401,12 +413,18 @@ class SharedGlassBackdrop internal constructor(
 
     /** Gambar region ter-blur pada ukuran aslinya, berpangkal di sudut kiri atas region. */
     internal fun DrawScope.drawBlurred() {
-        scale(1f / SHARED_RESOLUTION_SCALE, pivot = Offset.Zero) { drawLayer(upscaled) }
+        scale(1f / resolutionScale, pivot = Offset.Zero) { drawLayer(upscaled) }
     }
 }
 
 /** Skala resolusi blur bersama; lihat [SharedGlassBackdrop]. */
 private const val SHARED_RESOLUTION_SCALE = 0.5f
+
+/** Skala untuk blur besar, sama dengan [TopFadeBlur]; lihat [SharedGlassBackdrop]. */
+private const val SHARED_RESOLUTION_SCALE_LOW = 1f / 3f
+
+/** Blur (px perangkat) mulai dari mana [SHARED_RESOLUTION_SCALE_LOW] dipakai: ≥4px di 1/3. */
+private const val SHARED_LOW_SCALE_MIN_BLUR_PX = 12f
 
 /**
  * Whether surfaces are drawn with the morph's material, the resting pill's glass, rather than
@@ -661,6 +679,7 @@ fun LiquidGlassBox(
         }
     }
     val morphState = remember { MorphSurfaceState() }
+    val morphEffectCache = remember { MorphRestingEffectCache() }
     val kyantShaderHolder = remember(useMorph) {
         if (!useMorph && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             KyantRefractionShaderHolder()
@@ -795,10 +814,7 @@ fun LiquidGlassBox(
                                 state.poolGain = 0f
                                 state.pressLift = 0f
                                 state.rimLift = 0f
-                                morphRenderer.prepareResting(state)
-                                renderEffect = morphRenderer
-                                    .materialEffect(state, 0f, 0f, width, height)
-                                    .asComposeRenderEffect()
+                                renderEffect = morphEffectCache.effect(morphRenderer, state, 0f, 0f, width, height)
                             } else if (shared != null && (!isAgslActive || lensScale <= 0.001f)) {
                                 // Latar sudah ter-blur dan lensa diam (refraksi 0): shader hanya akan
                                 // menyalin piksel, jadi lewati satu render pass offscreen.
