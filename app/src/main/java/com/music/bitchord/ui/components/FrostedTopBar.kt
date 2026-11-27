@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import android.graphics.RectF
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +58,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -68,12 +74,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.liquidglass.GlassEffectMode
+import com.music.bitchord.ui.components.liquidglass.LiquidButton
+import com.music.bitchord.ui.components.liquidglass.LiquidGlassBox
+import com.music.bitchord.ui.components.liquidglass.LocalLiquidGlassBackdropState
+import com.music.bitchord.ui.components.liquidglass.currentSwellGlass
+import com.music.bitchord.ui.components.liquidglass.glassSurfaceTint
+import com.music.bitchord.ui.components.liquidglass.morph.MorphPress
+import com.music.bitchord.ui.components.liquidglass.morph.MorphRestingGlass
+import com.music.bitchord.ui.components.liquidglass.rememberLiquidGlassBackdropState
+import com.music.bitchord.ui.components.liquidglass.rememberReduceMotion
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -345,7 +364,11 @@ fun FrostedTopBar(
     }
 }
 
-/** Circular floating back affordance, material-matched to the navbar. */
+/**
+ * Circular floating back affordance: Swell's [LiquidButton] when Liquid Glass
+ * is active (swells under the finger and leans toward it with lens refraction),
+ * or the regular Haze/solid surface when off.
+ */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun ArtworkPageBackButton(
@@ -353,61 +376,194 @@ private fun ArtworkPageBackButton(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
 ) {
-    val shape = CircleShape
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val contentColor = if (useLiquidGlass && !reduceDynamicBlur) {
-        glassContentColor()
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    if (useLiquidGlass) {
+        val glass = currentSwellGlass()
+        val backdrop = LocalLiquidGlassBackdropState.current ?: rememberLiquidGlassBackdropState()
+        LiquidButton(
+            onClick = onClick,
+            backdropState = backdrop,
+            isDark = glass.isDark,
+            glassMode = glass.mode,
+            cornerRadius = TOP_CONTROL_SIZE / 2,
+            glassSettings = glass.pill,
+            modifier = modifier.size(TOP_CONTROL_SIZE),
+        ) {
+            Icon(
+                SfIcons.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                tint = glassIconColor(glass.isDark),
+            )
+        }
+        return
     }
 
     IconButton(
         onClick = onClick,
         modifier = modifier
             .size(TOP_CONTROL_SIZE)
-            .then(artworkPageSurface(shape = shape, hazeState = hazeState)),
+            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState)),
     ) {
         Icon(
             SfIcons.ArrowBack,
             contentDescription = stringResource(R.string.back),
-            tint = contentColor,
+            tint = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
-/** One shared pill for every action at the right of a floating top bar. */
+/**
+ * One shared pill for every action at the right of a floating top bar.
+ * When Liquid Glass is active, draws Swell's [MorphRestingGlass] (API 33+) or
+ * [LiquidGlassBox] with interactive jelly press & lean response ([MorphPress]).
+ */
 @Composable
 private fun ArtworkPageActions(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    ActionsRow(
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    if (!useLiquidGlass) {
+        ActionsRow(
+            modifier = modifier
+                .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+                .artworkActionEdgePadding(),
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE) {
+                content()
+            }
+        }
+        return
+    }
+
+    val glass = currentSwellGlass()
+    val backdrop = LocalLiquidGlassBackdropState.current ?: rememberLiquidGlassBackdropState()
+    val jelly = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !rememberReduceMotion()
+    val press = remember { MorphPress() }
+
+    Box(
         modifier = modifier
-            .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
-            // Keep the right edge fixed while a new action opens room to its
-            // left. The surface itself therefore grows instead of jumping to
-            // its new width in a single frame.
+            .shrinkBy(JELLY_ROOM)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
                 ),
             )
-            // One profile target with no inset is a true circle, the back
-            // button's size. Once another action exists, Apple's inset opens at
-            // both ends. This is layout padding inside the surface, not an
-            // outer margin, so BAR_GUTTER remains unchanged.
-            .artworkActionEdgePadding(),
+            .padding(JELLY_ROOM)
+            .then(if (jelly) Modifier.watchPress(press) else Modifier),
     ) {
-        // Apple's pill is as tall as its back button, 44pt, where the actions'
-        // own 48dp touch targets stood it 4dp taller than the circle beside it.
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE) {
-            content()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            MorphRestingGlass(
+                backdropState = backdrop,
+                isDark = glass.isDark,
+                solid = glass.mode == GlassEffectMode.SOLID,
+                modifier = Modifier.matchParentSize(),
+                press = if (jelly) press else null,
+                frostDp = glass.pill.blurRadiusDp,
+                bodyArgb = glassSurfaceTint(glass.pill, glass.isDark).toArgb(),
+            )
+        } else {
+            LiquidGlassBox(
+                backdropState = backdrop,
+                settings = glass.pill,
+                mode = glass.mode,
+                isDark = glass.isDark,
+                cornerRadius = TOP_CONTROL_SIZE / 2,
+                modifier = Modifier.matchParentSize(),
+            ) {}
+        }
+        CompositionLocalProvider(
+            LocalContentColor provides glassIconColor(glass.isDark),
+            LocalMinimumInteractiveComponentSize provides TOP_CONTROL_SIZE,
+        ) {
+            ActionsRow(
+                modifier = Modifier
+                    .height(TOP_CONTROL_SIZE)
+                    .then(if (jelly) Modifier.followPress(press) else Modifier)
+                    .artworkActionEdgePadding(),
+                content = content,
+            )
         }
     }
 }
+
+/** Room around the pill for its swell, inside the clip of the size animation. */
+private val JELLY_ROOM = 6.dp
+
+/** Reports a size [room] smaller on every side than the content measures, placed in the middle. */
+private fun Modifier.shrinkBy(room: Dp): Modifier = layout { measurable, constraints ->
+    val inset = room.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = 2 * inset, vertical = 2 * inset))
+    layout(
+        (placeable.width - 2 * inset).coerceAtLeast(0),
+        (placeable.height - 2 * inset).coerceAtLeast(0),
+    ) { placeable.place(-inset, -inset) }
+}
+
+/**
+ * Feeds the finger to [press] without taking it from the buttons: it only watches, in the
+ * first pass, and consumes nothing.
+ */
+private fun Modifier.watchPress(press: MorphPress): Modifier = pointerInput(press) {
+    coroutineScope {
+        var loop: Job? = null
+        fun wake() {
+            if (loop?.isActive != true) loop = launch { press.settle() }
+        }
+        awaitPointerEventScope {
+            var down = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull() ?: continue
+                if (event.changes.none { it.pressed }) {
+                    if (down) {
+                        down = false
+                        press.release()
+                        wake()
+                    }
+                } else if (!down) {
+                    down = true
+                    press.down(change.position.x, change.position.y)
+                    wake()
+                } else {
+                    press.move(change.position.x, change.position.y)
+                    wake()
+                }
+            }
+        }
+    }
+}
+
+/** Scales and moves what it wraps to the pill's swollen rect. See [watchPress]. */
+private fun Modifier.followPress(press: MorphPress): Modifier = graphicsLayer {
+    press.tick
+    val width = size.width
+    val height = size.height
+    if (width <= 1f || height <= 1f) return@graphicsLayer
+    val rect = PressRect
+    rect.set(0f, 0f, width, height)
+    press.deform(rect, density)
+    transformOrigin = TransformOrigin(0f, 0f)
+    scaleX = rect.width() / width
+    scaleY = rect.height() / height
+    translationX = rect.left
+    translationY = rect.top
+}
+
+/** Scratch for [followPress]; layers are updated one at a time on the main thread. */
+private val PressRect = RectF()
+
+/** Icon ink on Swell glass: the navbar's own text colours. */
+internal fun glassIconColor(isDark: Boolean): Color =
+    if (isDark) Color.White else Color(0xFF141416)
 
 /**
  * The actions side by side, centred on the pill's height, with Apple's gap

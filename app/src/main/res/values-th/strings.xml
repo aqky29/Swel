@@ -1542,4 +1542,30 @@
     <string name="drive_backup_row_subtitle">สำรองและซิงค์ Replay ในทุกอุปกรณ์ของคุณ</string>
     <string name="drive_over_cellular">ซิงค์ผ่านอินเทอร์เน็ตมือถือ</string>
     <string name="drive_over_cellular_subtitle">เมื่อปิด การซิงค์อัตโนมัติจะรอ Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">พรีเมียม</string>
+    <string name="glass_mode_solid">ทึบ</string>
+    <string name="liquid_glass_mode_subtitle">พรีเมียมจะหักเหและเบลอหน้าจอที่อยู่ด้านหลังกระจกทุกชิ้น ส่วนทึบจะวาดกระจกให้ทึบแสง</string>
+    <string name="glass_intensity">ความเข้ม</string>
+    <string name="glass_thickness">ความหนาของเลนส์</string>
+    <string name="glass_refraction">การหักเหแสง</string>
+    <string name="glass_light_angle">มุมของแสง</string>
+    <string name="glass_blur">การเบลอพื้นหลัง</string>
+    <string name="glass_reset">รีเซ็ตกระจกเป็นค่าเริ่มต้น</string>
+    <string name="liquid_glass_settings_subtitle">ปรับเอฟเฟกต์ความโปร่งใสตามที่คุณต้องการ</string>
+    <string name="glass_appearance">รูปลักษณ์</string>
+    <string name="glass_style_clear">ใส</string>
+    <string name="glass_style_tinted">มีสี</string>
+    <string name="glass_style_footer">ใสจะโปร่งแสงมากกว่า ส่วนมีสีจะเพิ่มความทึบ ช่วยให้เนื้อหาและปุ่มควบคุมตัดกันมากขึ้น</string>
+    <string name="glass_opacity">ความทึบของกระจก</string>
+    <string name="glass_blur_effects">เอฟเฟกต์การเบลอ</string>
+    <string name="glass_blur_effects_subtitle">ทำให้หน้าด้านหลังกระจกเป็นฝ้า ปิดไว้จะเหลือเพียงเลนส์</string>
+    <string name="glass_advanced">ขั้นสูง</string>
+    <string name="glass_preview">ตัวอย่าง</string>
+    <string name="navbar_expand">ขยายแถบนำทาง</string>
+    <string name="search_close">ปิดการค้นหา</string>
+    <string name="search_cancel">ยกเลิกการค้นหา</string>
+    <string name="search_field_description">ค้นหาเพลง ศิลปิน หรืออัลบั้ม</string>
+    <string name="player_next_song">เพลงถัดไป</string>
 </resources>

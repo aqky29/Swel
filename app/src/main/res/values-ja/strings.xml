@@ -1537,4 +1537,30 @@
     <string name="drive_backup_row_subtitle">Replay をすべてのデバイスでバックアップ・同期</string>
     <string name="drive_over_cellular">モバイルデータで同期</string>
     <string name="drive_over_cellular_subtitle">オフの場合、自動同期は Wi-Fi 接続を待ちます</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">プレミアム</string>
+    <string name="glass_mode_solid">ソリッド</string>
+    <string name="liquid_glass_mode_subtitle">プレミアムは、すべてのガラス面の背後にあるページを屈折させてぼかします。ソリッドはガラス面を不透明に描画します。</string>
+    <string name="glass_intensity">強度</string>
+    <string name="glass_thickness">レンズの厚さ</string>
+    <string name="glass_refraction">屈折</string>
+    <string name="glass_light_angle">ライトの角度</string>
+    <string name="glass_blur">背景のぼかし</string>
+    <string name="glass_reset">ガラスの設定を初期値に戻す</string>
+    <string name="liquid_glass_settings_subtitle">透明度の効果をお好みに合わせて変更します</string>
+    <string name="glass_appearance">外観</string>
+    <string name="glass_style_clear">クリア</string>
+    <string name="glass_style_tinted">ティント</string>
+    <string name="glass_style_footer">「クリア」はより透明になり、「ティント」は不透明度を上げて、コンテンツやコントロールのコントラストを高めます。</string>
+    <string name="glass_opacity">ガラスの不透明度</string>
+    <string name="glass_blur_effects">ぼかし効果</string>
+    <string name="glass_blur_effects_subtitle">ガラスの背後のページをすりガラス調にします。オフにするとレンズだけが残ります。</string>
+    <string name="glass_advanced">詳細</string>
+    <string name="glass_preview">プレビュー</string>
+    <string name="navbar_expand">ナビゲーション バーを展開</string>
+    <string name="search_close">検索を閉じる</string>
+    <string name="search_cancel">検索をキャンセル</string>
+    <string name="search_field_description">曲、アーティスト、アルバムを検索</string>
+    <string name="player_next_song">次の曲</string>
 </resources>

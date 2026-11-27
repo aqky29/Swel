@@ -1517,4 +1517,30 @@
     <string name="drive_backup_row_subtitle">Replay\'i tüm cihazlarınızda yedekleyin ve eşitleyin</string>
     <string name="drive_over_cellular">Mobil veriyle eşitle</string>
     <string name="drive_over_cellular_subtitle">Kapalıyken otomatik eşitlemeler Wi-Fi\'ı bekler</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Düz</string>
+    <string name="liquid_glass_mode_subtitle">Premium, her cam yüzeyinin arkasındaki sayfayı kırar ve bulanıklaştırır. Düz, bunları opak olarak çizer.</string>
+    <string name="glass_intensity">Yoğunluk</string>
+    <string name="glass_thickness">Mercek kalınlığı</string>
+    <string name="glass_refraction">Kırılma</string>
+    <string name="glass_light_angle">Işık açısı</string>
+    <string name="glass_blur">Arka plan bulanıklığı</string>
+    <string name="glass_reset">Camı varsayılan ayarlara sıfırla</string>
+    <string name="liquid_glass_settings_subtitle">Saydamlık efektlerini istediğiniz gibi değiştirin</string>
+    <string name="glass_appearance">Görünüm</string>
+    <string name="glass_style_clear">Şeffaf</string>
+    <string name="glass_style_tinted">Tonlu</string>
+    <string name="glass_style_footer">Şeffaf daha saydamdır; Tonlu ise opaklığı artırarak içeriğe ve denetimlere kontrast katar.</string>
+    <string name="glass_opacity">Cam opaklığı</string>
+    <string name="glass_blur_effects">Bulanıklık efektleri</string>
+    <string name="glass_blur_effects_subtitle">Camın arkasındaki sayfayı buzlu cama çevirir. Kapalıyken yalnızca mercek kalır.</string>
+    <string name="glass_advanced">Gelişmiş</string>
+    <string name="glass_preview">Önizleme</string>
+    <string name="navbar_expand">Gezinme çubuğunu genişlet</string>
+    <string name="search_close">Aramayı kapat</string>
+    <string name="search_cancel">Aramayı iptal et</string>
+    <string name="search_field_description">Şarkı, sanatçı veya albüm ara</string>
+    <string name="player_next_song">Sonraki şarkı</string>
 </resources>

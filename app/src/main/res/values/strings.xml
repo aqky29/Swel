@@ -394,6 +394,25 @@
     <string name="progressive_blur">Progressive Blur</string>
     <string name="glass_performance">Better Performance for Glass</string>
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Solid</string>
+    <string name="liquid_glass_mode_subtitle">Premium refracts and blurs the page behind every glass surface. Solid draws them opaque.</string>
+    <string name="glass_intensity">Intensity</string>
+    <string name="glass_thickness">Lens thickness</string>
+    <string name="glass_refraction">Refraction</string>
+    <string name="glass_light_angle">Light angle</string>
+    <string name="glass_blur">Background blur</string>
+    <string name="glass_reset">Reset glass to defaults</string>
+    <string name="liquid_glass_settings_subtitle">Change the transparency effects as you like</string>
+    <string name="glass_appearance">Appearance</string>
+    <string name="glass_style_clear">Clear</string>
+    <string name="glass_style_tinted">Tinted</string>
+    <string name="glass_style_footer">Clear is more transparent and tinted increases opacity, adding contrast to content and controls.</string>
+    <string name="glass_opacity">Glass opacity</string>
+    <string name="glass_blur_effects">Blur effects</string>
+    <string name="glass_blur_effects_subtitle">Frost the page behind the glass. Off leaves only the lens.</string>
+    <string name="glass_advanced">Advanced</string>
+    <string name="glass_preview">Preview</string>
     <string name="full_screen_cover_art">Full-screen cover art</string>
     <string name="player_theme">Player theme</string>
     <string name="player_theme_default">Default</string>
@@ -1501,4 +1520,11 @@
     <string name="replay_year_summary_minutes">Minutes listened</string>
     <string name="replay_year_mute">Mute the story</string>
     <string name="replay_year_unmute">Unmute the story</string>
+
+    <!-- Liquid Glass navbar -->
+    <string name="navbar_expand">Expand navigation bar</string>
+    <string name="search_close">Close search</string>
+    <string name="search_cancel">Cancel search</string>
+    <string name="search_field_description">Search songs, artists or albums</string>
+    <string name="player_next_song">Next song</string>
 </resources>

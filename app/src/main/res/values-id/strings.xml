@@ -1536,4 +1536,30 @@
     <string name="drive_backup_row_subtitle">Cadangkan dan sinkronkan Replay di semua perangkat Anda</string>
     <string name="drive_over_cellular">Sinkronkan lewat data seluler</string>
     <string name="drive_over_cellular_subtitle">Jika nonaktif, sinkronisasi otomatis menunggu Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Solid</string>
+    <string name="liquid_glass_mode_subtitle">Premium membiaskan dan mem-blur halaman di balik setiap permukaan kaca. Solid membuatnya pekat.</string>
+    <string name="glass_intensity">Intensitas</string>
+    <string name="glass_thickness">Ketebalan lensa</string>
+    <string name="glass_refraction">Pembiasan</string>
+    <string name="glass_light_angle">Arah cahaya</string>
+    <string name="glass_blur">Blur latar</string>
+    <string name="glass_reset">Kembalikan kaca ke default</string>
+    <string name="liquid_glass_settings_subtitle">Ubah efek transparansi sesuai keinginan Anda untuk seluruh aplikasi</string>
+    <string name="glass_appearance">Tampilan</string>
+    <string name="glass_style_clear">Bening</string>
+    <string name="glass_style_tinted">Berwarna</string>
+    <string name="glass_style_footer">Bening lebih transparan, Berwarna menambah opasitas sehingga konten dan kontrol lebih kontras.</string>
+    <string name="glass_opacity">Opasitas kaca</string>
+    <string name="glass_blur_effects">Efek blur</string>
+    <string name="glass_blur_effects_subtitle">Buramkan halaman di balik kaca. Mati menyisakan lensanya saja.</string>
+    <string name="glass_advanced">Lanjutan</string>
+    <string name="glass_preview">Pratinjau</string>
+    <string name="navbar_expand">Bentangkan kembali navigasi</string>
+    <string name="search_close">Tutup pencarian</string>
+    <string name="search_cancel">Batal cari</string>
+    <string name="search_field_description">Cari lagu, artis, atau album</string>
+    <string name="player_next_song">Lagu berikutnya</string>
 </resources>

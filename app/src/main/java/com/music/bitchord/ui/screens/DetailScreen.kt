@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import com.music.bitchord.ui.components.liquidGlassRim
+import com.music.bitchord.ui.components.liquidglass.liquidPressTransform
+import com.music.bitchord.ui.components.liquidglass.rememberLiquidPress
 import com.music.bitchord.ui.components.continuous
 import com.music.bitchord.ui.components.FadingText
 import com.music.bitchord.ui.components.longPressMenuClickable
@@ -1686,9 +1688,11 @@ private fun ActionPill(
     // says so.
     val haptics = rememberHaptics()
     val content = if (filled) Color.Black else MaterialTheme.colorScheme.onSurface
+    val press = rememberLiquidPress()
     Row(
         modifier = modifier
             .height(size)
+            .liquidPressTransform(press)
             .clip(CircleShape)
             .then(
                 if (filled) {
@@ -1697,10 +1701,10 @@ private fun ActionPill(
                     Modifier
                         .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
                         .liquidGlassRim(CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
-            .clickable {
+            .then(press.modifier)
+            .clickable(interactionSource = null, indication = null) {
                 haptics.play(Haptic.Resume)
                 onClick()
             }
@@ -1796,17 +1800,19 @@ private fun CircleIconButton(
     enabled: Boolean = true,
 ) {
     val haptics = rememberHaptics()
+    val press = rememberLiquidPress()
     Box(
         modifier = Modifier
             .size(size)
             .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
+            .then(if (enabled) Modifier.liquidPressTransform(press) else Modifier)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
             // The glass rim the floating bars wear, with Liquid Glass on. Rim
             // only: over the page's flat tint a blurred fill would look the same.
             .liquidGlassRim(CircleShape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
-            .clickable(enabled = enabled) {
+            .then(press.modifier)
+            .clickable(enabled = enabled, interactionSource = null, indication = null) {
                 haptics.play(haptic)
                 onClick()
             },

@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.onboarding
 
+import com.music.bitchord.ui.components.liquidGlassRim
+import com.music.bitchord.ui.components.liquidglass.liquidPressTransform
+import com.music.bitchord.ui.components.liquidglass.rememberLiquidPress
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -414,12 +418,16 @@ private fun PillButton(
 
 @Composable
 private fun BackButton(onClick: () -> Unit) {
+    val press = rememberLiquidPress()
     Box(
         Modifier
             .size(40.dp)
+            .liquidPressTransform(press)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.16f))
-            .clickable(onClick = onClick),
+            .liquidGlassRim(CircleShape)
+            .then(press.modifier)
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

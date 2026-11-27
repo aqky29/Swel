@@ -1560,4 +1560,30 @@
     <string name="drive_backup_row_subtitle">Replay auf all deinen Geräten sichern und synchronisieren</string>
     <string name="drive_over_cellular">Über mobile Daten synchronisieren</string>
     <string name="drive_over_cellular_subtitle">Wenn aus, warten automatische Synchronisierungen auf WLAN</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Solide</string>
+    <string name="liquid_glass_mode_subtitle">Premium bricht Licht und verwischt die Seite hinter jeder Glasfläche. Solide zeichnet sie deckend.</string>
+    <string name="glass_intensity">Intensität</string>
+    <string name="glass_thickness">Linsendicke</string>
+    <string name="glass_refraction">Brechung</string>
+    <string name="glass_light_angle">Lichtwinkel</string>
+    <string name="glass_blur">Hintergrundunschärfe</string>
+    <string name="glass_reset">Glas auf Standardwerte zurücksetzen</string>
+    <string name="liquid_glass_settings_subtitle">Transparenzeffekte nach Belieben anpassen</string>
+    <string name="glass_appearance">Darstellung</string>
+    <string name="glass_style_clear">Klar</string>
+    <string name="glass_style_tinted">Getönt</string>
+    <string name="glass_style_footer">Klar ist transparenter, Getönt erhöht die Deckkraft und sorgt für mehr Kontrast bei Inhalten und Bedienelementen.</string>
+    <string name="glass_opacity">Glasdeckkraft</string>
+    <string name="glass_blur_effects">Unschärfe-Effekte</string>
+    <string name="glass_blur_effects_subtitle">Mattiert die Seite hinter dem Glas. Aus lässt nur die Linse übrig.</string>
+    <string name="glass_advanced">Erweitert</string>
+    <string name="glass_preview">Vorschau</string>
+    <string name="navbar_expand">Navigationsleiste erweitern</string>
+    <string name="search_close">Suche schließen</string>
+    <string name="search_cancel">Suche abbrechen</string>
+    <string name="search_field_description">Songs, Künstler oder Alben suchen</string>
+    <string name="player_next_song">Nächster Song</string>
 </resources>

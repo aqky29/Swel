@@ -1536,4 +1536,30 @@
     <string name="drive_backup_row_subtitle">在你的所有裝置間備份並同步 Replay</string>
     <string name="drive_over_cellular">使用行動數據同步</string>
     <string name="drive_over_cellular_subtitle">關閉時，自動同步會等待 Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">高級</string>
+    <string name="glass_mode_solid">實心</string>
+    <string name="liquid_glass_mode_subtitle">「高級」會折射並模糊每個玻璃表面後方的頁面；「實心」則將其繪製為不透明。</string>
+    <string name="glass_intensity">強度</string>
+    <string name="glass_thickness">鏡片厚度</string>
+    <string name="glass_refraction">折射</string>
+    <string name="glass_light_angle">光線角度</string>
+    <string name="glass_blur">背景模糊</string>
+    <string name="glass_reset">將玻璃效果重設為預設值</string>
+    <string name="liquid_glass_settings_subtitle">依你的喜好調整透明效果</string>
+    <string name="glass_appearance">外觀</string>
+    <string name="glass_style_clear">透明</string>
+    <string name="glass_style_tinted">著色</string>
+    <string name="glass_style_footer">「透明」更加通透，「著色」會提高不透明度，增加內容和控制項的對比。</string>
+    <string name="glass_opacity">玻璃不透明度</string>
+    <string name="glass_blur_effects">模糊效果</string>
+    <string name="glass_blur_effects_subtitle">為玻璃後方的頁面加上毛玻璃效果。關閉後只保留鏡片。</string>
+    <string name="glass_advanced">進階設定</string>
+    <string name="glass_preview">預覽</string>
+    <string name="navbar_expand">展開導覽列</string>
+    <string name="search_close">關閉搜尋</string>
+    <string name="search_cancel">取消搜尋</string>
+    <string name="search_field_description">搜尋歌曲、藝人或專輯</string>
+    <string name="player_next_song">下一首</string>
 </resources>

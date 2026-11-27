@@ -1409,4 +1409,30 @@
     <string name="drive_backup_row_subtitle">모든 기기에서 Replay 백업 및 동기화</string>
     <string name="drive_over_cellular">모바일 데이터로 동기화</string>
     <string name="drive_over_cellular_subtitle">끄면 자동 동기화가 Wi-Fi를 기다립니다</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">프리미엄</string>
+    <string name="glass_mode_solid">불투명</string>
+    <string name="liquid_glass_mode_subtitle">프리미엄은 모든 유리 표면 뒤의 페이지를 굴절시키고 흐리게 합니다. 불투명은 불투명하게 그립니다.</string>
+    <string name="glass_intensity">강도</string>
+    <string name="glass_thickness">렌즈 두께</string>
+    <string name="glass_refraction">굴절</string>
+    <string name="glass_light_angle">빛 각도</string>
+    <string name="glass_blur">배경 흐림</string>
+    <string name="glass_reset">유리 설정 초기화</string>
+    <string name="liquid_glass_settings_subtitle">투명 효과를 원하는 대로 변경하세요</string>
+    <string name="glass_appearance">모양</string>
+    <string name="glass_style_clear">투명</string>
+    <string name="glass_style_tinted">색조</string>
+    <string name="glass_style_footer">투명은 더 비쳐 보이고, 색조는 불투명도를 높여 콘텐츠와 컨트롤의 대비를 키웁니다.</string>
+    <string name="glass_opacity">유리 불투명도</string>
+    <string name="glass_blur_effects">흐림 효과</string>
+    <string name="glass_blur_effects_subtitle">유리 뒤의 페이지를 흐리게 합니다. 끄면 렌즈 효과만 남습니다.</string>
+    <string name="glass_advanced">고급</string>
+    <string name="glass_preview">미리보기</string>
+    <string name="navbar_expand">내비게이션 바 펼치기</string>
+    <string name="search_close">검색 닫기</string>
+    <string name="search_cancel">검색 취소</string>
+    <string name="search_field_description">노래, 아티스트 또는 앨범 검색</string>
+    <string name="player_next_song">다음 곡</string>
 </resources>

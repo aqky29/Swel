@@ -1499,4 +1499,30 @@
     <string name="drive_backup_row_subtitle">Backup e sincronizzazione di Replay tra i tuoi dispositivi</string>
     <string name="drive_over_cellular">Sincronizza con dati mobili</string>
     <string name="drive_over_cellular_subtitle">Se disattivato, le sincronizzazioni automatiche attendono il Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Solida</string>
+    <string name="liquid_glass_mode_subtitle">Premium rifrange e sfoca la pagina dietro ogni superficie di vetro. Solida le disegna opache.</string>
+    <string name="glass_intensity">Intensità</string>
+    <string name="glass_thickness">Spessore della lente</string>
+    <string name="glass_refraction">Rifrazione</string>
+    <string name="glass_light_angle">Angolo della luce</string>
+    <string name="glass_blur">Sfocatura dello sfondo</string>
+    <string name="glass_reset">Ripristina il vetro ai valori predefiniti</string>
+    <string name="liquid_glass_settings_subtitle">Modifica gli effetti di trasparenza come preferisci</string>
+    <string name="glass_appearance">Aspetto</string>
+    <string name="glass_style_clear">Trasparente</string>
+    <string name="glass_style_tinted">Colorato</string>
+    <string name="glass_style_footer">Trasparente è più trasparente e Colorato aumenta l\'opacità, aggiungendo contrasto a contenuti e controlli.</string>
+    <string name="glass_opacity">Opacità del vetro</string>
+    <string name="glass_blur_effects">Effetti di sfocatura</string>
+    <string name="glass_blur_effects_subtitle">Rende smerigliata la pagina dietro il vetro. Disattivato lascia solo la lente.</string>
+    <string name="glass_advanced">Avanzate</string>
+    <string name="glass_preview">Anteprima</string>
+    <string name="navbar_expand">Espandi barra di navigazione</string>
+    <string name="search_close">Chiudi ricerca</string>
+    <string name="search_cancel">Annulla ricerca</string>
+    <string name="search_field_description">Cerca brani, artisti o album</string>
+    <string name="player_next_song">Brano successivo</string>
 </resources>

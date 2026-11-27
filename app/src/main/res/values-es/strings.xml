@@ -1532,4 +1532,30 @@
     <string name="drive_backup_row_subtitle">Copia y sincroniza Replay entre tus dispositivos</string>
     <string name="drive_over_cellular">Sincronizar con datos móviles</string>
     <string name="drive_over_cellular_subtitle">Si está desactivado, las sincronizaciones automáticas esperan al Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Sólido</string>
+    <string name="liquid_glass_mode_subtitle">Premium refracta y desenfoca la página detrás de cada superficie de cristal. Sólido las dibuja opacas.</string>
+    <string name="glass_intensity">Intensidad</string>
+    <string name="glass_thickness">Grosor de la lente</string>
+    <string name="glass_refraction">Refracción</string>
+    <string name="glass_light_angle">Ángulo de luz</string>
+    <string name="glass_blur">Desenfoque de fondo</string>
+    <string name="glass_reset">Restablecer el cristal a los valores predeterminados</string>
+    <string name="liquid_glass_settings_subtitle">Cambia los efectos de transparencia como quieras</string>
+    <string name="glass_appearance">Apariencia</string>
+    <string name="glass_style_clear">Transparente</string>
+    <string name="glass_style_tinted">Tintado</string>
+    <string name="glass_style_footer">Transparente es más translúcido, y Tintado aumenta la opacidad para dar contraste al contenido y los controles.</string>
+    <string name="glass_opacity">Opacidad del cristal</string>
+    <string name="glass_blur_effects">Efectos de desenfoque</string>
+    <string name="glass_blur_effects_subtitle">Esmerila la página detrás del cristal. Desactivado deja solo la lente.</string>
+    <string name="glass_advanced">Avanzado</string>
+    <string name="glass_preview">Vista previa</string>
+    <string name="navbar_expand">Expandir barra de navegación</string>
+    <string name="search_close">Cerrar búsqueda</string>
+    <string name="search_cancel">Cancelar búsqueda</string>
+    <string name="search_field_description">Buscar canciones, artistas o álbumes</string>
+    <string name="player_next_song">Siguiente canción</string>
 </resources>

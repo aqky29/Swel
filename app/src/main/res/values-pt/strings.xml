@@ -1565,4 +1565,30 @@
     <string name="drive_backup_row_subtitle">Backup e sincronização do Replay entre seus dispositivos</string>
     <string name="drive_over_cellular">Sincronizar usando dados móveis</string>
     <string name="drive_over_cellular_subtitle">Quando desativado, as sincronizações automáticas aguardam o Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Sólido</string>
+    <string name="liquid_glass_mode_subtitle">O Premium refrata e desfoca a página atrás de cada superfície de vidro. O Sólido as deixa opacas.</string>
+    <string name="glass_intensity">Intensidade</string>
+    <string name="glass_thickness">Espessura da lente</string>
+    <string name="glass_refraction">Refração</string>
+    <string name="glass_light_angle">Ângulo da luz</string>
+    <string name="glass_blur">Desfoque do fundo</string>
+    <string name="glass_reset">Redefinir o vidro para os padrões</string>
+    <string name="liquid_glass_settings_subtitle">Ajuste os efeitos de transparência como preferir</string>
+    <string name="glass_appearance">Aparência</string>
+    <string name="glass_style_clear">Transparente</string>
+    <string name="glass_style_tinted">Tingido</string>
+    <string name="glass_style_footer">Transparente é mais translúcido, e Tingido aumenta a opacidade, adicionando contraste ao conteúdo e aos controles.</string>
+    <string name="glass_opacity">Opacidade do vidro</string>
+    <string name="glass_blur_effects">Efeitos de desfoque</string>
+    <string name="glass_blur_effects_subtitle">Fosqueia a página atrás do vidro. Desligado deixa apenas a lente.</string>
+    <string name="glass_advanced">Avançado</string>
+    <string name="glass_preview">Pré-visualização</string>
+    <string name="navbar_expand">Expandir barra de navegação</string>
+    <string name="search_close">Fechar pesquisa</string>
+    <string name="search_cancel">Cancelar pesquisa</string>
+    <string name="search_field_description">Pesquisar músicas, artistas ou álbuns</string>
+    <string name="player_next_song">Próxima música</string>
 </resources>

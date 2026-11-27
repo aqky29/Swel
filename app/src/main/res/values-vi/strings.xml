@@ -1476,4 +1476,30 @@
     <string name="drive_backup_row_subtitle">Sao lưu và đồng bộ Replay trên mọi thiết bị</string>
     <string name="drive_over_cellular">Đồng bộ qua dữ liệu di động</string>
     <string name="drive_over_cellular_subtitle">Khi tắt, đồng bộ tự động sẽ chờ Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Cao cấp</string>
+    <string name="glass_mode_solid">Đặc</string>
+    <string name="liquid_glass_mode_subtitle">Cao cấp khúc xạ và làm mờ trang phía sau mọi bề mặt kính. Đặc vẽ chúng hoàn toàn đục.</string>
+    <string name="glass_intensity">Cường độ</string>
+    <string name="glass_thickness">Độ dày thấu kính</string>
+    <string name="glass_refraction">Khúc xạ</string>
+    <string name="glass_light_angle">Góc sáng</string>
+    <string name="glass_blur">Làm mờ nền</string>
+    <string name="glass_reset">Đặt lại kính về mặc định</string>
+    <string name="liquid_glass_settings_subtitle">Điều chỉnh hiệu ứng độ trong suốt theo ý bạn</string>
+    <string name="glass_appearance">Giao diện</string>
+    <string name="glass_style_clear">Trong suốt</string>
+    <string name="glass_style_tinted">Tô màu</string>
+    <string name="glass_style_footer">Trong suốt cho độ trong cao hơn, còn Tô màu tăng độ đục, giúp nội dung và điều khiển tương phản rõ hơn.</string>
+    <string name="glass_opacity">Độ đục của kính</string>
+    <string name="glass_blur_effects">Hiệu ứng làm mờ</string>
+    <string name="glass_blur_effects_subtitle">Làm mờ trang phía sau kính. Khi tắt chỉ còn lại thấu kính.</string>
+    <string name="glass_advanced">Nâng cao</string>
+    <string name="glass_preview">Xem trước</string>
+    <string name="navbar_expand">Mở rộng thanh điều hướng</string>
+    <string name="search_close">Đóng tìm kiếm</string>
+    <string name="search_cancel">Hủy tìm kiếm</string>
+    <string name="search_field_description">Tìm bài hát, nghệ sĩ hoặc album</string>
+    <string name="player_next_song">Bài tiếp theo</string>
 </resources>

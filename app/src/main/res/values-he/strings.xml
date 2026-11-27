@@ -1565,4 +1565,30 @@
     <string name="drive_backup_row_subtitle">גיבוי וסנכרון של Replay בין המכשירים שלך</string>
     <string name="drive_over_cellular">סנכרון בחבילת גלישה</string>
     <string name="drive_over_cellular_subtitle">כשכבוי, סנכרונים אוטומטיים ממתינים ל-Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">פרימיום</string>
+    <string name="glass_mode_solid">מלא</string>
+    <string name="liquid_glass_mode_subtitle">פרימיום שובר אור ומטשטש את הדף שמאחורי כל משטח זכוכית. מלא הופך אותם לאטומים.</string>
+    <string name="glass_intensity">עוצמה</string>
+    <string name="glass_thickness">עובי העדשה</string>
+    <string name="glass_refraction">שבירה</string>
+    <string name="glass_light_angle">זווית האור</string>
+    <string name="glass_blur">טשטוש הרקע</string>
+    <string name="glass_reset">איפוס הזכוכית לברירת המחדל</string>
+    <string name="liquid_glass_settings_subtitle">שנה את אפקטי השקיפות כרצונך</string>
+    <string name="glass_appearance">מראה</string>
+    <string name="glass_style_clear">שקוף</string>
+    <string name="glass_style_tinted">צבוע</string>
+    <string name="glass_style_footer">שקוף הוא שקוף יותר, וצבוע מגביר את האטימות ומוסיף ניגודיות לתוכן ולפקדים.</string>
+    <string name="glass_opacity">אטימות הזכוכית</string>
+    <string name="glass_blur_effects">אפקטי טשטוש</string>
+    <string name="glass_blur_effects_subtitle">מטשטש את הדף שמאחורי הזכוכית. כשכבוי נשארת רק העדשה.</string>
+    <string name="glass_advanced">מתקדם</string>
+    <string name="glass_preview">תצוגה מקדימה</string>
+    <string name="navbar_expand">הרחב את סרגל הניווט</string>
+    <string name="search_close">סגור חיפוש</string>
+    <string name="search_cancel">בטל חיפוש</string>
+    <string name="search_field_description">חפש שירים, אמנים או אלבומים</string>
+    <string name="player_next_song">השיר הבא</string>
 </resources>

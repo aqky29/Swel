@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -280,6 +281,12 @@ import com.music.bitchord.ui.components.FrostedTopBar
 import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.LocalLiquidGlassEnabled
+import com.music.bitchord.ui.components.liquidglass.LocalLiquidGlassBackdropState
+import com.music.bitchord.ui.components.liquidglass.LocalSwellGlass
+import com.music.bitchord.ui.components.liquidglass.liquidGlassBackdropSource
+import com.music.bitchord.ui.components.liquidglass.rememberLiquidGlassBackdropState
+import com.music.bitchord.ui.components.liquidglass.rememberSwellGlass
+import com.music.bitchord.ui.screens.LiquidGlassSettingsScreen
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.rememberLayerBackdrop
@@ -470,10 +477,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val liquidGlassBackdrop = rememberLiquidGlassBackdropState()
+                val swellGlass = rememberSwellGlass(isDark = darkTheme)
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
+                    LocalLiquidGlassBackdropState provides liquidGlassBackdrop,
+                    LocalSwellGlass provides swellGlass,
                 ) {
                 // The window's width, measured rather than asked for.
                 //
@@ -3054,6 +3065,8 @@ private fun BitChordApp(
                         .hazeSource(hazeState)
                         .then(
                             if (glassActive) {
+                                val lgbState = LocalLiquidGlassBackdropState.current
+                                val windowBg = MaterialTheme.colorScheme.background
                                 Modifier
                                     // Not under "reduce dynamic blur": nothing
                                     // samples the layer then, and recording a
@@ -3061,7 +3074,15 @@ private fun BitChordApp(
                                     // cost that setting exists to remove.
                                     .then(
                                         if (glassSamplesBackdrop) {
-                                            Modifier.layerBackdrop(appBackdrop)
+                                            Modifier
+                                                .layerBackdrop(appBackdrop)
+                                                .then(
+                                                    if (lgbState != null) {
+                                                        Modifier.liquidGlassBackdropSource(lgbState, windowBg)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
                                         } else {
                                             Modifier
                                         },
@@ -3265,6 +3286,10 @@ private fun BitChordApp(
                                 contentPadding = listPadding,
                                 onOpenPresets = { navigator.push(AppRoute.EqualizerPresets) },
                             )
+                        } else if (pageRoute == AppRoute.LiquidGlass) {
+                            LiquidGlassSettingsScreen(
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute == AppRoute.EqualizerPresets) {
                             EqualizerPresetPage(
                                 onChosen = { navigator.pop() },
@@ -3294,6 +3319,7 @@ private fun BitChordApp(
                                 onSignOut = { viewModel.signOut() },
                                 onAccountScrobbling = { navigator.push(AppRoute.AccountScrobbling) },
                                 onEqualizer = { navigator.push(AppRoute.Equalizer) },
+                                onLiquidGlass = { navigator.push(AppRoute.LiquidGlass) },
                                 onOpenReplay = {
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
@@ -4004,6 +4030,7 @@ private fun BitChordApp(
                         AppRoute.DriveBackup -> stringResource(R.string.drive_backup_title)
                         AppRoute.DriveDevices -> stringResource(R.string.drive_devices_title)
                         AppRoute.Equalizer -> stringResource(R.string.equalizer)
+                        AppRoute.LiquidGlass -> stringResource(R.string.liquid_glass)
                         AppRoute.Settings -> stringResource(R.string.settings)
                         is AppRoute.SettingsSection -> stringResource(route.category.title)
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
@@ -4047,9 +4074,10 @@ private fun BitChordApp(
                         else -> null
                     },
                     modifier = Modifier.align(Alignment.TopCenter),
-                    // Only on the Search tab itself, not on anything pushed over it.
+                    // Only on the Search tab itself, and only when the bottom
+                    // Liquid Glass bar isn't hosting the morphing search pill.
                     accessory = if (
-                        selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
+                        !glassActive && selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
                     ) {
                         {
                             // The search field lives up here in the bar, beside the
@@ -4391,13 +4419,14 @@ private fun BitChordApp(
                         .align(Alignment.BottomCenter)
                         .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                         .fillMaxWidth()
+                        .imePadding()
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                 ) {
                     QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
+                    LaunchedEffect(searchFocusRequested) { searchFocusRequested = false }
+                    val onRootPage = route == null && detail == null && selectedMoodGenre == null
+                    // Liquid glass replaces the two stacked bars with Swell's
+                    // amoeba-merging SearchableTabBar + MiniPlayerPill. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
                         selectedIndex = selectedTab,
@@ -4424,6 +4453,24 @@ private fun BitChordApp(
                         modifier = Modifier.fillMaxWidth(),
                         onActiveTabTap = onActiveTabTap,
                         autoMixArtwork = miniArtwork,
+                        searchQuery = query,
+                        onSearchQueryChange = viewModel::onQueryChange,
+                        onSearchSubmit = viewModel::submitSearch,
+                        searchPlaceholder = org.jetbrains.compose.resources.stringResource(
+                            if (searchSource == SearchSource.LIBRARY) {
+                                SharedRes.string.search_library_hint
+                            } else if (searchSource == SearchSource.ADDONS) {
+                                SharedRes.string.search_addons_hint
+                            } else {
+                                SharedRes.string.search_hint
+                            },
+                        ),
+                        searchFocusRequester = searchFieldFocus,
+                        searchCovered = !onRootPage,
+                        onSearchResume = {
+                            navigator.clear()
+                            viewModel.closeMoodGenre()
+                        },
                     )
                 } else Column(
                     modifier = Modifier

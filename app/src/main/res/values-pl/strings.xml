@@ -1602,4 +1602,30 @@
     <string name="drive_backup_row_subtitle">Kopia i synchronizacja Replay na wszystkich urządzeniach</string>
     <string name="drive_over_cellular">Synchronizuj przez dane komórkowe</string>
     <string name="drive_over_cellular_subtitle">Gdy wyłączone, automatyczne synchronizacje czekają na Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Premium</string>
+    <string name="glass_mode_solid">Jednolite</string>
+    <string name="liquid_glass_mode_subtitle">Premium załamuje światło i rozmywa stronę za każdą powierzchnią szkła. Jednolite rysuje je nieprzezroczyście.</string>
+    <string name="glass_intensity">Intensywność</string>
+    <string name="glass_thickness">Grubość soczewki</string>
+    <string name="glass_refraction">Załamanie</string>
+    <string name="glass_light_angle">Kąt światła</string>
+    <string name="glass_blur">Rozmycie tła</string>
+    <string name="glass_reset">Przywróć domyślne ustawienia szkła</string>
+    <string name="liquid_glass_settings_subtitle">Dostosuj efekty przezroczystości według własnych preferencji</string>
+    <string name="glass_appearance">Wygląd</string>
+    <string name="glass_style_clear">Przezroczyste</string>
+    <string name="glass_style_tinted">Tonowane</string>
+    <string name="glass_style_footer">Przezroczyste daje większą przejrzystość, a tonowane zwiększa krycie, dodając kontrast treściom i elementom sterującym.</string>
+    <string name="glass_opacity">Krycie szkła</string>
+    <string name="glass_blur_effects">Efekty rozmycia</string>
+    <string name="glass_blur_effects_subtitle">Matowa warstwa na stronie za szkłem. Wyłączone pozostawia tylko soczewkę.</string>
+    <string name="glass_advanced">Zaawansowane</string>
+    <string name="glass_preview">Podgląd</string>
+    <string name="navbar_expand">Rozwiń pasek nawigacji</string>
+    <string name="search_close">Zamknij wyszukiwanie</string>
+    <string name="search_cancel">Anuluj wyszukiwanie</string>
+    <string name="search_field_description">Szukaj piosenek, artystów lub albumów</string>
+    <string name="player_next_song">Następny utwór</string>
 </resources>

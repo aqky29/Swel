@@ -1594,4 +1594,30 @@
     <string name="drive_backup_row_subtitle">Копирование и синхронизация Replay между устройствами</string>
     <string name="drive_over_cellular">Синхронизировать по мобильной сети</string>
     <string name="drive_over_cellular_subtitle">Если выключено, автосинхронизация ждёт Wi-Fi</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">Премиум</string>
+    <string name="glass_mode_solid">Сплошной</string>
+    <string name="liquid_glass_mode_subtitle">«Премиум» преломляет и размывает страницу за каждой стеклянной поверхностью. «Сплошной» делает их непрозрачными.</string>
+    <string name="glass_intensity">Интенсивность</string>
+    <string name="glass_thickness">Толщина линзы</string>
+    <string name="glass_refraction">Преломление</string>
+    <string name="glass_light_angle">Угол света</string>
+    <string name="glass_blur">Размытие фона</string>
+    <string name="glass_reset">Сбросить стекло к значениям по умолчанию</string>
+    <string name="liquid_glass_settings_subtitle">Настройте эффекты прозрачности по своему вкусу</string>
+    <string name="glass_appearance">Внешний вид</string>
+    <string name="glass_style_clear">Прозрачное</string>
+    <string name="glass_style_tinted">Тонированное</string>
+    <string name="glass_style_footer">«Прозрачное» пропускает больше света, а «Тонированное» повышает непрозрачность, добавляя контраст содержимому и элементам управления.</string>
+    <string name="glass_opacity">Непрозрачность стекла</string>
+    <string name="glass_blur_effects">Эффекты размытия</string>
+    <string name="glass_blur_effects_subtitle">Размывает страницу за стеклом. Если выключено, остаётся только линза.</string>
+    <string name="glass_advanced">Дополнительно</string>
+    <string name="glass_preview">Предпросмотр</string>
+    <string name="navbar_expand">Развернуть панель навигации</string>
+    <string name="search_close">Закрыть поиск</string>
+    <string name="search_cancel">Отменить поиск</string>
+    <string name="search_field_description">Поиск песен, исполнителей или альбомов</string>
+    <string name="player_next_song">Следующая песня</string>
 </resources>

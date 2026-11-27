@@ -540,7 +540,40 @@ object AppSettings {
     val disableBlendEffects = MutableStateFlow(false)
 
     /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
-    val liquidGlass = MutableStateFlow(false)
+    val liquidGlass = MutableStateFlow(true)
+
+    /**
+     * Liquid glass material: false is the full liquid glass (Premium), true the
+     * opaque fallback (Solid). Honoured alongside [reduceDynamicBlur].
+     */
+    val glassSolid = MutableStateFlow(false)
+
+    /** Lens band thickness of the liquid glass, in dp (Kyant0 refractionHeight). */
+    val glassThickness = MutableStateFlow(DEFAULT_GLASS_THICKNESS)
+
+    /** Index of refraction of the liquid glass; drives how far the lens bends the page. */
+    val glassRefractiveIndex = MutableStateFlow(DEFAULT_GLASS_IOR)
+
+    /** Backdrop blur under the liquid glass, in dp. */
+    val glassBlur = MutableStateFlow(DEFAULT_GLASS_BLUR)
+
+    /**
+     * iOS 26's Liquid Glass look: false is Clear (more transparent), true is
+     * Tinted (a more opaque body, more contrast for what sits on the glass).
+     */
+    val glassTinted = MutableStateFlow(false)
+
+    /** Where the glass body sits within its Clear/Tinted range, 0..1. */
+    val glassOpacity = MutableStateFlow(DEFAULT_GLASS_OPACITY)
+
+    /** Frost under the glass; off leaves only the lens, the page reads sharp through it. */
+    val glassBlurEnabled = MutableStateFlow(true)
+
+    /**
+     * Direction the glass rim is lit from, in degrees: 0 is right and it grows clockwise
+     * (45 is bottom-right, 225 top-left).
+     */
+    val glassLightAngle = MutableStateFlow(DEFAULT_GLASS_LIGHT_ANGLE)
 
     /**
      * Frosts the glass instead of refracting it, for phones the lens shader is too
@@ -1135,7 +1168,19 @@ object AppSettings {
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
-        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
+        liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
+        glassSolid.value = prefs.getBoolean(KEY_GLASS_SOLID, false)
+        glassThickness.value = prefs.getFloat(KEY_GLASS_THICKNESS, DEFAULT_GLASS_THICKNESS)
+            .coerceIn(MIN_GLASS_THICKNESS, MAX_GLASS_THICKNESS)
+        glassRefractiveIndex.value = prefs.getFloat(KEY_GLASS_IOR, DEFAULT_GLASS_IOR)
+            .coerceIn(MIN_GLASS_IOR, MAX_GLASS_IOR)
+        glassBlur.value = prefs.getFloat(KEY_GLASS_BLUR, DEFAULT_GLASS_BLUR)
+            .coerceIn(MIN_GLASS_BLUR, MAX_GLASS_BLUR)
+        glassTinted.value = prefs.getBoolean(KEY_GLASS_TINTED, false)
+        glassOpacity.value = prefs.getFloat(KEY_GLASS_OPACITY, DEFAULT_GLASS_OPACITY).coerceIn(0f, 1f)
+        glassBlurEnabled.value = prefs.getBoolean(KEY_GLASS_BLUR_ENABLED, true)
+        glassLightAngle.value = prefs.getFloat(KEY_GLASS_LIGHT_ANGLE, DEFAULT_GLASS_LIGHT_ANGLE)
+            .coerceIn(MIN_GLASS_LIGHT_ANGLE, MAX_GLASS_LIGHT_ANGLE)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
@@ -1665,6 +1710,62 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
+    }
+
+    fun setGlassSolid(value: Boolean) {
+        glassSolid.value = value
+        prefs.edit().putBoolean(KEY_GLASS_SOLID, value).apply()
+    }
+
+    fun setGlassThickness(value: Float) {
+        val clamped = value.coerceIn(MIN_GLASS_THICKNESS, MAX_GLASS_THICKNESS)
+        glassThickness.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_THICKNESS, clamped).apply()
+    }
+
+    fun setGlassRefractiveIndex(value: Float) {
+        val clamped = value.coerceIn(MIN_GLASS_IOR, MAX_GLASS_IOR)
+        glassRefractiveIndex.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_IOR, clamped).apply()
+    }
+
+    fun setGlassBlur(value: Float) {
+        val clamped = value.coerceIn(MIN_GLASS_BLUR, MAX_GLASS_BLUR)
+        glassBlur.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_BLUR, clamped).apply()
+    }
+
+    fun setGlassTinted(value: Boolean) {
+        glassTinted.value = value
+        prefs.edit().putBoolean(KEY_GLASS_TINTED, value).apply()
+    }
+
+    fun setGlassOpacity(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        glassOpacity.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_OPACITY, clamped).apply()
+    }
+
+    fun setGlassBlurEnabled(value: Boolean) {
+        glassBlurEnabled.value = value
+        prefs.edit().putBoolean(KEY_GLASS_BLUR_ENABLED, value).apply()
+    }
+
+    fun setGlassLightAngle(value: Float) {
+        val clamped = value.coerceIn(MIN_GLASS_LIGHT_ANGLE, MAX_GLASS_LIGHT_ANGLE)
+        glassLightAngle.value = clamped
+        prefs.edit().putFloat(KEY_GLASS_LIGHT_ANGLE, clamped).apply()
+    }
+
+    /** Back to the defaults the glass ships with; the Premium/Solid choice stays. */
+    fun resetGlassTuning() {
+        setGlassThickness(DEFAULT_GLASS_THICKNESS)
+        setGlassRefractiveIndex(DEFAULT_GLASS_IOR)
+        setGlassBlur(DEFAULT_GLASS_BLUR)
+        setGlassTinted(false)
+        setGlassOpacity(DEFAULT_GLASS_OPACITY)
+        setGlassBlurEnabled(true)
+        setGlassLightAngle(DEFAULT_GLASS_LIGHT_ANGLE)
     }
 
     fun setGlassPerformance(value: Boolean) {
@@ -2481,6 +2582,29 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
+    private const val KEY_GLASS_SOLID = "glass_solid"
+    private const val KEY_GLASS_THICKNESS = "glass_thickness"
+    private const val KEY_GLASS_IOR = "glass_refractive_index"
+    private const val KEY_GLASS_BLUR = "glass_blur"
+    private const val KEY_GLASS_TINTED = "glass_tinted"
+    private const val KEY_GLASS_OPACITY = "glass_opacity"
+    private const val KEY_GLASS_BLUR_ENABLED = "glass_blur_enabled"
+    private const val KEY_GLASS_LIGHT_ANGLE = "glass_light_angle"
+
+    const val DEFAULT_GLASS_THICKNESS = 14f
+    const val MIN_GLASS_THICKNESS = 8f
+    const val MAX_GLASS_THICKNESS = 50f
+    const val DEFAULT_GLASS_IOR = 1.2f
+    const val MIN_GLASS_IOR = 1.05f
+    const val MAX_GLASS_IOR = 1.40f
+    const val DEFAULT_GLASS_BLUR = 8f
+    const val MIN_GLASS_BLUR = 2f
+    const val MAX_GLASS_BLUR = 18f
+    const val DEFAULT_GLASS_OPACITY = 0.5f
+    const val DEFAULT_GLASS_LIGHT_ANGLE = 45f
+    const val MIN_GLASS_LIGHT_ANGLE = 0f
+    const val MAX_GLASS_LIGHT_ANGLE = 359f
+
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"

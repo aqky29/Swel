@@ -1560,4 +1560,30 @@
     <string name="drive_backup_row_subtitle">अपने सभी डिवाइस पर Replay का बैकअप और सिंक करें</string>
     <string name="drive_over_cellular">मोबाइल डेटा पर सिंक करें</string>
     <string name="drive_over_cellular_subtitle">बंद होने पर, ऑटो सिंक Wi-Fi का इंतज़ार करते हैं</string>
+
+    <!-- Liquid Glass -->
+    <string name="glass_mode_premium">प्रीमियम</string>
+    <string name="glass_mode_solid">सॉलिड</string>
+    <string name="liquid_glass_mode_subtitle">प्रीमियम हर ग्लास सतह के पीछे के पेज को रिफ्रैक्ट और ब्लर करता है। सॉलिड उन्हें अपारदर्शी बनाता है।</string>
+    <string name="glass_intensity">तीव्रता</string>
+    <string name="glass_thickness">लेंस की मोटाई</string>
+    <string name="glass_refraction">रिफ्रैक्शन</string>
+    <string name="glass_light_angle">प्रकाश का कोण</string>
+    <string name="glass_blur">बैकग्राउंड ब्लर</string>
+    <string name="glass_reset">ग्लास को डिफ़ॉल्ट पर रीसेट करें</string>
+    <string name="liquid_glass_settings_subtitle">पारदर्शिता के प्रभावों को अपनी पसंद के अनुसार बदलें</string>
+    <string name="glass_appearance">दिखावट</string>
+    <string name="glass_style_clear">क्लियर</string>
+    <string name="glass_style_tinted">टिंटेड</string>
+    <string name="glass_style_footer">क्लियर अधिक पारदर्शी है, और टिंटेड अपारदर्शिता बढ़ाता है, जिससे सामग्री और नियंत्रणों में कंट्रास्ट आता है।</string>
+    <string name="glass_opacity">ग्लास की अपारदर्शिता</string>
+    <string name="glass_blur_effects">ब्लर प्रभाव</string>
+    <string name="glass_blur_effects_subtitle">ग्लास के पीछे के पेज पर फ्रॉस्ट लगाता है। बंद होने पर केवल लेंस बचता है।</string>
+    <string name="glass_advanced">उन्नत</string>
+    <string name="glass_preview">पूर्वावलोकन</string>
+    <string name="navbar_expand">नेविगेशन बार विस्तृत करें</string>
+    <string name="search_close">खोज बंद करें</string>
+    <string name="search_cancel">खोज रद्द करें</string>
+    <string name="search_field_description">गाने, कलाकार या एल्बम खोजें</string>
+    <string name="player_next_song">अगला गाना</string>
 </resources>

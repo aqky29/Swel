@@ -12,6 +12,7 @@ package com.music.bitchord.ui.components
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -26,6 +27,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.liquidglass.GlassEffectMode
+import com.music.bitchord.ui.components.liquidglass.LocalSwellGlass
+import com.music.bitchord.ui.components.liquidglass.kyantHighlight
+import com.music.bitchord.ui.components.liquidglass.morph.morphRim
 import com.music.bitchord.ui.components.backdrop.Backdrop
 import com.music.bitchord.ui.components.backdrop.backdrops.LayerBackdrop
 import com.music.bitchord.ui.components.backdrop.drawBackdrop
@@ -144,44 +149,59 @@ fun Modifier.lightweightLiquidGlass(
     shape: CornerBasedShape,
     fallbackColor: Color,
 ): Modifier {
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() &&
+        LocalSwellGlass.current?.mode != GlassEffectMode.SOLID
     val glassTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
     }
     val shapeProvider = ShapeProvider { shape }
+    val rim: Modifier = if (useGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Modifier.morphRim(shape, dark = MaterialTheme.colorScheme.surface.luminance() <= 0.5f)
+    } else if (useGlass) {
+        HighlightElement(
+            shapeProvider = shapeProvider,
+            highlight = { Highlight.Default },
+        )
+    } else {
+        Modifier
+    }
 
     return clip(shape)
         .background(
             color = if (useGlass) glassTint.copy(alpha = SURFACE_OPACITY) else fallbackColor,
             shape = shape,
         )
-        .then(
-            if (useGlass) {
-                HighlightElement(
-                    shapeProvider = shapeProvider,
-                    highlight = { Highlight.Default },
-                )
-            } else {
-                Modifier
-            },
-        )
+        .then(rim)
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
 }
 
 /**
- * Just the rim of liquid glass — the directional [Highlight] that catches the
+ * Just the rim of liquid glass — the directional highlight that catches the
  * light along a glass edge — for a control that keeps its own fill.
  *
  * Over a flat, stable page the blur and lens of [liquidGlass] would sample a
  * single colour and change nothing a reader could see; the rim is the part
  * that reads as glass. No backdrop capture, so it costs a stroke. Nothing at
- * all while Liquid Glass is off or unsupported.
+ * all while Liquid Glass is off, Solid, or unsupported.
  */
 @Composable
 fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
     if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
+    if (LocalSwellGlass.current?.mode == GlassEffectMode.SOLID) return this
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val dark = LocalSwellGlass.current?.isDark ?: (MaterialTheme.colorScheme.surface.luminance() <= 0.5f)
+        return morphRim(shape, dark)
+    }
+    val pill = LocalSwellGlass.current?.pill
+    if (pill != null && shape == CircleShape) {
+        return kyantHighlight(
+            alpha = { pill.highlightAlpha },
+            angleDeg = pill.highlightAngleDeg,
+            falloff = pill.highlightFalloff,
+        )
+    }
     val shapeProvider = remember(shape) { ShapeProvider { shape } }
     return then(
         HighlightElement(

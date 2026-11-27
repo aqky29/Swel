@@ -198,6 +198,7 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
+    onLiquidGlass: () -> Unit,
     onOpenReplay: () -> Unit,
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
@@ -1209,6 +1210,15 @@ fun SettingsScreen(
             // on their own. Progressive Blur has its own switch because it costs
             // frames of its own. Reduce dynamic blur turns it off.
             if (liquidGlass && liquidGlassSupported) {
+                val glassCustomizeTitle = stringResource(R.string.glass_appearance)
+                row(glassCustomizeTitle, "glass", "blur", "premium", "solid", "clear", "tinted", "transparency", "refraction") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = glassCustomizeTitle,
+                        subtitle = stringResource(R.string.liquid_glass_settings_subtitle),
+                        onClick = onLiquidGlass,
+                    )
+                }
                 val glassPerformanceTitle = stringResource(R.string.glass_performance)
                 row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag", divided = false) {
                     SettingsSubRow(
