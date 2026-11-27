@@ -1043,11 +1043,67 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // TEMP(automix-timing): cost of the whole-track DSP pass.
         timingLog(
             "timing structure: decode ${structDecodedAt - structStartedAt}ms " +
+                "(${if (decoded.inProcess) "ffmpeg" else "mediacodec"}) " +
                 "resample ${structResampledAt - structDecodedAt}ms " +
                 "dsp ${SystemClock.elapsedRealtime() - structResampledAt}ms " +
                 "(${pcm.sampleRate.toInt()}Hz, ${"%.1f".format(Locale.ROOT, decodedSeconds)}s)",
         )
+        // TEMP(automix-timing): the in-process decode must land on the same timeline as MediaCodec's.
+        if (decoded.inProcess) verifyTimeline(copy, pcm, decoded.start)
         return Structural(structFeatures, windows = decoded.windows)
+    }
+
+    /**
+     * TEMP(automix-timing): decodes the first seconds again through MediaCodec and finds the lag
+     * between the two, in samples. Zero, with a correlation near 1, is the in-process decoder
+     * reproducing the platform's timeline — pre-skip and all.
+     */
+    private fun verifyTimeline(copy: Copy, pcm: AudioDecoder.Pcm, start: Double) {
+        val startedAt = SystemClock.elapsedRealtime()
+        val reference = copy.open()?.use { AudioDecoder.decodeRegion(it, 0.0, 12.0) } ?: run {
+            timingLog("timeline check: MediaCodec reference would not decode")
+            return
+        }
+        val (ref, refStart) = reference
+        if (abs(ref.sampleRate - pcm.sampleRate) > 1.0) {
+            timingLog("timeline check: rates differ (${ref.sampleRate} vs ${pcm.sampleRate})")
+            return
+        }
+        val rate = pcm.sampleRate
+        // Both arrays index from their own start: sample i here is track time start + i / rate,
+        // which is reference sample i + shift. Any lag beyond that is a disagreement.
+        val shift = Math.round((start - refStart) * rate).toInt()
+        val from = (5.0 * rate).toInt()
+        val length = rate.toInt()
+        val maxLag = (0.025 * rate).toInt()
+        var bestLag = 0
+        var best = Double.NEGATIVE_INFINITY
+        var bestNorm = 0.0
+        for (lag in -maxLag..maxLag) {
+            var dot = 0.0
+            var a2 = 0.0
+            var b2 = 0.0
+            for (i in from until from + length) {
+                val ai = i
+                val bi = i + shift + lag
+                if (ai !in pcm.samples.indices || bi !in ref.samples.indices) continue
+                val a = pcm.samples[ai].toDouble()
+                val b = ref.samples[bi].toDouble()
+                dot += a * b
+                a2 += a * a
+                b2 += b * b
+            }
+            if (dot > best) {
+                best = dot
+                bestLag = lag
+                bestNorm = if (a2 > 0 && b2 > 0) dot / kotlin.math.sqrt(a2 * b2) else 0.0
+            }
+        }
+        timingLog(
+            "timeline check: lag $bestLag samples (${"%.2f".format(Locale.ROOT, bestLag * 1000 / rate)}ms) " +
+                "corr ${"%.4f".format(Locale.ROOT, bestNorm)} starts ${"%.4f".format(Locale.ROOT, start)}/" +
+                "${"%.4f".format(Locale.ROOT, refStart)}s in ${SystemClock.elapsedRealtime() - startedAt}ms",
+        )
     }
 
     /**
@@ -1320,8 +1376,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * Null, or a null field, means "no model evidence for this window" — a codec that will not
      * configure, a region too short, a missing model — which [analyze] already falls back on.
      *
-     * The extractor seeks to a sync sample at or before what was asked for, so the region's real
-     * start (not [startSeconds]) is what its beat times must be stated against.
+     * The audio's real start (not [startSeconds]) is what its beat times must be stated against.
      */
     private fun region(
         openSource: () -> MediaDataSource?,
@@ -1330,17 +1385,45 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         features: TrackFeatures.Features?,
         deriveFeatures: Boolean = false,
     ): Region? {
-        val decoded = openSource()?.use { AudioDecoder.decodeRegionStereo(it, startSeconds, endSeconds) { stopped } }
-            ?: run {
-                // The two ways this comes back empty mean opposite things and
-                // were reported identically, which cost a round of guessing:
-                // this one is the extractor refusing the container outright, so
-                // the bytes are wrong or not enough of them are there to parse.
-                Log.d(TAG, "Region [$startSeconds, $endSeconds) would not open")
-                return null
-            }
-        val (stereo, actualStart) = decoded
+        val (stereo, actualStart) = decodeStereo(openSource, startSeconds, endSeconds) ?: return null
         return analyzeRegion(stereo, actualStart, startSeconds, endSeconds, features, deriveFeatures)
+    }
+
+    /**
+     * [startSeconds]..[endSeconds] of the track in stereo, with where it really starts.
+     *
+     * Through [AudioDecoder.decodeWithWindows], so a head pass gets the in-process decoder too,
+     * and in a frame of its own so the mono copy that decode also makes is gone before the models
+     * run.
+     */
+    private fun decodeStereo(
+        openSource: () -> MediaDataSource?,
+        startSeconds: Double,
+        endSeconds: Double,
+    ): Pair<AudioDecoder.StereoPcm, Double>? {
+        val startedAt = SystemClock.elapsedRealtime()
+        val decoded = openSource()?.use {
+            AudioDecoder.decodeWithWindows(it, startSeconds, endSeconds, listOf(startSeconds to endSeconds)) { stopped }
+        } ?: run {
+            // The two ways this comes back empty mean opposite things and
+            // were reported identically, which cost a round of guessing:
+            // this one is the extractor refusing the container outright, so
+            // the bytes are wrong or not enough of them are there to parse.
+            Log.d(TAG, "Region [$startSeconds, $endSeconds) would not open")
+            return null
+        }
+        val captured = decoded.windows.first()
+        val stereo = captured.toStereo() ?: run {
+            Log.d(TAG, "Region [$startSeconds, $endSeconds) decoded nothing inside it")
+            return null
+        }
+        // TEMP(automix-timing)
+        timingLog(
+            "timing head decode: ${SystemClock.elapsedRealtime() - startedAt}ms " +
+                "(${if (decoded.inProcess) "ffmpeg" else "mediacodec"}, " +
+                "${"%.1f".format(Locale.ROOT, stereo.left.size / stereo.sampleRate)}s)",
+        )
+        return stereo to captured.start
     }
 
     /**

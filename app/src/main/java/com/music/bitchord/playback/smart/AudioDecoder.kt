@@ -1,9 +1,8 @@
 /*
- * Modeled on Orchard's own AudioDecoder (https://github.com/SFG5453/Orchard),
- * scoped down to the platform MediaCodec path — Orchard prefers a native
- * libopus decode with the platform decoder as its documented fallback; this
- * only needs the fallback, since BitChord has no reason to carry a second
- * Opus decoder purely for background analysis.
+ * Modeled on Orchard's own AudioDecoder (https://github.com/SFG5453/Orchard).
+ * Like Orchard it prefers an in-process decode and keeps the platform
+ * MediaCodec path as the fallback; the in-process half is [InProcessDecoder],
+ * on the FFmpeg build the player already ships rather than a second libopus.
  *
  * Copyright (C) 2026 Kushagra Singh
  *
@@ -231,8 +230,16 @@ object AudioDecoder {
         }
     }
 
-    /** What [decodeWithWindows] produced: the region as mono, plus each requested window in stereo. */
-    class WholeDecode(val pcm: Pcm, val start: Double, val windows: List<CapturedWindow>)
+    /**
+     * What [decodeWithWindows] produced: the region as mono, plus each
+     * requested window in stereo. [inProcess] says which decoder did it.
+     */
+    class WholeDecode(
+        val pcm: Pcm,
+        val start: Double,
+        val windows: List<CapturedWindow>,
+        val inProcess: Boolean,
+    )
 
     /**
      * As [decodeRegion], but also capturing [windows] (track-time spans, in
@@ -243,7 +250,14 @@ object AudioDecoder {
      * through the cache a seek into a WebM is most of what decoding a window
      * cost; reading the same bytes six times over was most of what analysing
      * a track cost.
+     *
+     * From the start of the file, Opus and FLAC are decoded in-process by
+     * [InProcessDecoder], many times faster than the platform decoder can be
+     * driven from here. Anything it declines — another codec, a container
+     * Media3 does not recognise, FFmpeg missing — goes through MediaCodec as
+     * before, and so does a decode that does not start at zero.
      */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun decodeWithWindows(
         source: MediaDataSource,
         startSeconds: Double,
@@ -253,11 +267,22 @@ object AudioDecoder {
     ): WholeDecode? {
         val chunks = ArrayList<FloatArray>()
         val captured = windows.map { (from, to) -> CapturedWindow(from, to) }
-        val decoded = decodeRaw(source, startSeconds, endSeconds, abort) { buffer, info, channels, rate ->
+        val onBuffer = { buffer: ByteBuffer, info: MediaCodec.BufferInfo, channels: Int, rate: Int ->
             chunks += toMono(buffer, info, channels)
             for (window in captured) window.capture(buffer, info, channels, rate)
-        } ?: return null
-        return WholeDecode(Pcm(flatten(chunks), decoded.first), decoded.second, captured)
+        }
+        if (startSeconds <= 0.0) {
+            when (val outcome = InProcessDecoder.decode(source, endSeconds, abort, onBuffer)) {
+                is InProcessDecoder.Outcome.Decoded ->
+                    return WholeDecode(Pcm(flatten(chunks), outcome.sampleRate), outcome.startSeconds, captured, inProcess = true)
+                InProcessDecoder.Outcome.Aborted -> return null
+                // Declined before handing over any audio, so nothing above
+                // needs undoing.
+                is InProcessDecoder.Outcome.Unsupported -> Log.d(TAG, "In-process decode declined: ${outcome.reason}")
+            }
+        }
+        val decoded = decodeRaw(source, startSeconds, endSeconds, abort, onBuffer) ?: return null
+        return WholeDecode(Pcm(flatten(chunks), decoded.first), decoded.second, captured, inProcess = false)
     }
 
     /**
