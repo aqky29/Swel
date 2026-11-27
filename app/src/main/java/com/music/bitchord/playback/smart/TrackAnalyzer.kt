@@ -83,7 +83,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // The shared trackers report model failures and their timings through
         // this; with no sink they went nowhere on the phone, which is how a
         // beat model that found nothing went unnoticed.
-        AnalysisLog.install { message, error -> Log.w(TAG, message, error); timingLog(message) } // TEMP(automix-timing)
+        AnalysisLog.install { message, error -> Log.w(TAG, message, error) }
         AutomixModels.install(context)
     }
 
@@ -963,12 +963,10 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         windows: List<Pair<Double, Double>>,
     ): Structural {
         val structRate = TrackFeatures.sampleRate
-        val structStartedAt = SystemClock.elapsedRealtime()
         val decoded = copy.open()?.use {
             AudioDecoder.decodeWithWindows(it, 0.0, effectiveDuration, windows) { stopped }
         } ?: return Structural(null)
         val pcm = decoded.pcm
-        val structDecodedAt = SystemClock.elapsedRealtime()
 
         // A decode that stops early is indistinguishable, downstream, from a
         // track that simply goes quiet: [TrackFeatures] is handed the
@@ -1038,72 +1036,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         } else {
             pcm.samples
         }
-        val structResampledAt = SystemClock.elapsedRealtime()
         val structFeatures = TrackFeatures.analyze(samples, effectiveDuration)
-        // TEMP(automix-timing): cost of the whole-track DSP pass.
-        timingLog(
-            "timing structure: decode ${structDecodedAt - structStartedAt}ms " +
-                "(${if (decoded.inProcess) "ffmpeg" else "mediacodec"}) " +
-                "resample ${structResampledAt - structDecodedAt}ms " +
-                "dsp ${SystemClock.elapsedRealtime() - structResampledAt}ms " +
-                "(${pcm.sampleRate.toInt()}Hz, ${"%.1f".format(Locale.ROOT, decodedSeconds)}s)",
-        )
-        // TEMP(automix-timing): the in-process decode must land on the same timeline as MediaCodec's.
-        if (decoded.inProcess) verifyTimeline(copy, pcm, decoded.start)
         return Structural(structFeatures, windows = decoded.windows)
-    }
-
-    /**
-     * TEMP(automix-timing): decodes the first seconds again through MediaCodec and finds the lag
-     * between the two, in samples. Zero, with a correlation near 1, is the in-process decoder
-     * reproducing the platform's timeline — pre-skip and all.
-     */
-    private fun verifyTimeline(copy: Copy, pcm: AudioDecoder.Pcm, start: Double) {
-        val startedAt = SystemClock.elapsedRealtime()
-        val reference = copy.open()?.use { AudioDecoder.decodeRegion(it, 0.0, 12.0) } ?: run {
-            timingLog("timeline check: MediaCodec reference would not decode")
-            return
-        }
-        val (ref, refStart) = reference
-        if (abs(ref.sampleRate - pcm.sampleRate) > 1.0) {
-            timingLog("timeline check: rates differ (${ref.sampleRate} vs ${pcm.sampleRate})")
-            return
-        }
-        val rate = pcm.sampleRate
-        // Both arrays index from their own start: sample i here is track time start + i / rate,
-        // which is reference sample i + shift. Any lag beyond that is a disagreement.
-        val shift = Math.round((start - refStart) * rate).toInt()
-        val from = (5.0 * rate).toInt()
-        val length = rate.toInt()
-        val maxLag = (0.025 * rate).toInt()
-        var bestLag = 0
-        var best = Double.NEGATIVE_INFINITY
-        var bestNorm = 0.0
-        for (lag in -maxLag..maxLag) {
-            var dot = 0.0
-            var a2 = 0.0
-            var b2 = 0.0
-            for (i in from until from + length) {
-                val ai = i
-                val bi = i + shift + lag
-                if (ai !in pcm.samples.indices || bi !in ref.samples.indices) continue
-                val a = pcm.samples[ai].toDouble()
-                val b = ref.samples[bi].toDouble()
-                dot += a * b
-                a2 += a * a
-                b2 += b * b
-            }
-            if (dot > best) {
-                best = dot
-                bestLag = lag
-                bestNorm = if (a2 > 0 && b2 > 0) dot / kotlin.math.sqrt(a2 * b2) else 0.0
-            }
-        }
-        timingLog(
-            "timeline check: lag $bestLag samples (${"%.2f".format(Locale.ROOT, bestLag * 1000 / rate)}ms) " +
-                "corr ${"%.4f".format(Locale.ROOT, bestNorm)} starts ${"%.4f".format(Locale.ROOT, start)}/" +
-                "${"%.4f".format(Locale.ROOT, refStart)}s in ${SystemClock.elapsedRealtime() - startedAt}ms",
-        )
     }
 
     /**
@@ -1113,7 +1047,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * merely absent, and the only one that counts as a strike.
      */
     private fun analyze(trackId: String, uri: Uri, durationSeconds: Double): WholeTrack {
-        val analyzeStartedAt = SystemClock.elapsedRealtime()
         val copy = copyToRead(trackId, uri, durationSeconds) ?: return WholeTrack(null)
         // Recorded before the outcome is known, because what this gates is
         // whether a *written-off* track is worth reopening, and the answer is
@@ -1188,8 +1121,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         }
         if (stopped) return WholeTrack(null)
 
-        // TEMP(automix-timing)
-        timingLog("timing whole pass $trackId: ${SystemClock.elapsedRealtime() - analyzeStartedAt}ms, ${regions.size} windows")
         val beats = seamBeats(regions)
         val headSide = beatSide(beats, 0.0, headEnd)
         val tailSide = beatSide(beats, tailStart, effectiveDuration)
@@ -1401,7 +1332,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         startSeconds: Double,
         endSeconds: Double,
     ): Pair<AudioDecoder.StereoPcm, Double>? {
-        val startedAt = SystemClock.elapsedRealtime()
         val decoded = openSource()?.use {
             AudioDecoder.decodeWithWindows(it, startSeconds, endSeconds, listOf(startSeconds to endSeconds)) { stopped }
         } ?: run {
@@ -1417,12 +1347,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             Log.d(TAG, "Region [$startSeconds, $endSeconds) decoded nothing inside it")
             return null
         }
-        // TEMP(automix-timing)
-        timingLog(
-            "timing head decode: ${SystemClock.elapsedRealtime() - startedAt}ms " +
-                "(${if (decoded.inProcess) "ffmpeg" else "mediacodec"}, " +
-                "${"%.1f".format(Locale.ROOT, stereo.left.size / stereo.sampleRate)}s)",
-        )
         return stereo to captured.start
     }
 
@@ -1470,7 +1394,6 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             return null
         }
 
-        val regionStartedAt = SystemClock.elapsedRealtime()
         val seconds = stereo.left.size / stereo.sampleRate
         // In a frame of its own so the full-rate mono downmix is released before either model runs.
         // It is 23 MB for this window at 48 kHz — the same size as each of the two channels it
@@ -1479,22 +1402,11 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // `vocalMask` below, which is where the analysis allocates most heavily and where the
         // process was dying. Same reasoning [derived] already had, one level further out.
         val inputs = regionInputs(stereo, seconds, deriveFeatures)
-        val inputsAt = SystemClock.elapsedRealtime()
 
         val vocalValues = if (features != null) vocalValues(stereo) else null
-        val vocalAt = SystemClock.elapsedRealtime()
         val grid = inputs.forModel?.let { tracker.track(it, offsetSeconds = actualStart) }
-        val beatAt = SystemClock.elapsedRealtime()
         val mask = if (features != null && vocalValues != null) vocalMask(vocalValues, features, actualStart) else null
         val level = if (features != null) levelCurve(stereo, actualStart) else null
-        val doneAt = SystemClock.elapsedRealtime()
-        // TEMP(automix-timing): per-stage cost of one model window.
-        timingLog(
-            "timing region ${"%.1f".format(Locale.ROOT, startSeconds)}s: " +
-                "inputs ${inputsAt - regionStartedAt}ms vocal ${vocalAt - inputsAt}ms beat ${beatAt - vocalAt}ms " +
-                "mask+level ${doneAt - beatAt}ms total ${doneAt - regionStartedAt}ms " +
-                "(${stereo.sampleRate.toInt()}Hz, ${"%.1f".format(Locale.ROOT, seconds)}s from ${"%.2f".format(Locale.ROOT, actualStart)}s)",
-        )
         return Region(
             grid = grid,
             vocalMask = mask,
@@ -1816,14 +1728,4 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
          */
         const val HEAD_RETRY_GROWTH = 2
     }
-}
-
-/**
- * TEMP(automix-timing): System.out rather than Log, because release and
- * benchmark builds strip every android.util.Log call (proguard-rules.pro); ART
- * still forwards System.out to logcat under the tag System.out. These timings
- * are wanted from the R8 build.
- */
-private fun timingLog(message: String) {
-    System.out.println("AutomixTiming: $message")
 }

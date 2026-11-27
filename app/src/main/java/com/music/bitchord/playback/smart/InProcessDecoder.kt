@@ -38,9 +38,10 @@ import java.nio.ByteBuffer
  * has to be MediaCodec's to the sample. Opus's pre-skip is therefore left to
  * the decoder: trimming it here as well put every sample of four YouTube
  * tracks exactly 312 — the pre-skip — early against a MediaCodec decode of the
- * same file (correlation 1.0000). AAC and MP3 carry priming whose handling differs between
- * decoders, and a beat grid is only as good as the timeline it is stated on,
- * so they keep the platform decoder.
+ * same file. Left to FFmpeg, two more tracks matched MediaCodec's decode at
+ * lag 0, correlation 1.0000. AAC and MP3 carry priming whose handling differs
+ * between decoders, and a beat grid is only as good as the timeline it is
+ * stated on, so they keep the platform decoder.
  */
 @UnstableApi
 internal object InProcessDecoder {

@@ -232,13 +232,12 @@ object AudioDecoder {
 
     /**
      * What [decodeWithWindows] produced: the region as mono, plus each
-     * requested window in stereo. [inProcess] says which decoder did it.
+     * requested window in stereo.
      */
     class WholeDecode(
         val pcm: Pcm,
         val start: Double,
         val windows: List<CapturedWindow>,
-        val inProcess: Boolean,
     )
 
     /**
@@ -274,7 +273,7 @@ object AudioDecoder {
         if (startSeconds <= 0.0) {
             when (val outcome = InProcessDecoder.decode(source, endSeconds, abort, onBuffer)) {
                 is InProcessDecoder.Outcome.Decoded ->
-                    return WholeDecode(Pcm(flatten(chunks), outcome.sampleRate), outcome.startSeconds, captured, inProcess = true)
+                    return WholeDecode(Pcm(flatten(chunks), outcome.sampleRate), outcome.startSeconds, captured)
                 InProcessDecoder.Outcome.Aborted -> return null
                 // Declined before handing over any audio, so nothing above
                 // needs undoing.
@@ -282,7 +281,7 @@ object AudioDecoder {
             }
         }
         val decoded = decodeRaw(source, startSeconds, endSeconds, abort, onBuffer) ?: return null
-        return WholeDecode(Pcm(flatten(chunks), decoded.first), decoded.second, captured, inProcess = false)
+        return WholeDecode(Pcm(flatten(chunks), decoded.first), decoded.second, captured)
     }
 
     /**
