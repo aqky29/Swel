@@ -26,6 +26,17 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # One debug key across runs. Without it every runner makes its own, and
+      # each test APK refuses to install over the last one (signatures differ)
+      # until the app, and its downloaded models, are uninstalled. A CI-only
+      # key, not anyone's local one; restored here, created by the build on a
+      # miss, saved at the end of the job.
+      - name: Keep the debug keystore between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: automix-debug-keystore-v1
+
       - name: Write local.properties
         run: |
           echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties

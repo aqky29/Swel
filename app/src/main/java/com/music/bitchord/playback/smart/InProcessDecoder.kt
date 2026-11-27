@@ -21,7 +21,6 @@ import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
 import java.io.EOFException
 import java.nio.ByteBuffer
-import kotlin.math.min
 
 /**
  * Decodes a track for analysis without leaving the app's process: Media3's
@@ -35,12 +34,13 @@ import kotlin.math.min
  * Neither side was busy; both threads sat near 30% waiting on the other.
  *
  * Only Opus and FLAC come here. They are what analysis reads — YouTube's Opus,
- * and lossless files on the device — and neither has an encoder delay that a
- * decoder might or might not trim, so the timeline this produces is the one
- * the player plays. Opus's pre-skip is the exception that proves it: it is
- * trimmed here exactly as MediaCodec trims it. AAC and MP3 carry priming
- * whose handling differs between decoders, and a beat grid is only as good as
- * the timeline it is stated on, so they keep the platform decoder.
+ * and lossless files on the device — and the timeline this produces for them
+ * has to be MediaCodec's to the sample. Opus's pre-skip is therefore left to
+ * the decoder: trimming it here as well put every sample of four YouTube
+ * tracks exactly 312 — the pre-skip — early against a MediaCodec decode of the
+ * same file (correlation 1.0000). AAC and MP3 carry priming whose handling differs between
+ * decoders, and a beat grid is only as good as the timeline it is stated on,
+ * so they keep the platform decoder.
  */
 @UnstableApi
 internal object InProcessDecoder {
@@ -188,8 +188,6 @@ internal object InProcessDecoder {
         private var pending = 0
         private val info = MediaCodec.BufferInfo()
 
-        /** Output frames still to drop: Opus's pre-skip, as MediaCodec drops it. */
-        private var skipFrames = 0
         private var emittedFrames = 0L
 
         var produced = false
@@ -203,7 +201,6 @@ internal object InProcessDecoder {
             val mime = format.sampleMimeType
             if (mime !in MIME_TYPES) throw Refused("$mime is left to MediaCodec")
             if (!FfmpegSyncDecoder.supports(mime)) throw Refused("FFmpeg has no $mime decoder")
-            if (this.format == null && mime == MimeTypes.AUDIO_OPUS) skipFrames = opusPreSkip(format)
             this.format = format
         }
 
@@ -243,21 +240,14 @@ internal object InProcessDecoder {
             val rate = decoder.sampleRate
             if (channels <= 0 || rate <= 0) return
             val frameBytes = 2 * channels
-            var frames = pcm.remaining() / frameBytes
-            var byteOffset = 0
-            if (skipFrames > 0) {
-                val skip = min(skipFrames, frames)
-                skipFrames -= skip
-                frames -= skip
-                byteOffset = skip * frameBytes
-            }
+            val frames = pcm.remaining() / frameBytes
             if (frames <= 0) return
             // Stated from frames emitted rather than from each packet's own
             // time: the audio is continuous, and this is the timeline
-            // MediaCodec's output presents once it has trimmed the pre-skip.
+            // MediaCodec's output presents.
             val ptsUs = startUs + emittedFrames * 1_000_000L / rate
             if (ptsUs > endUs) throw Finished()
-            info.set(byteOffset, frames * frameBytes, ptsUs, 0)
+            info.set(0, frames * frameBytes, ptsUs, 0)
             onBuffer(pcm, info, channels, rate)
             emittedFrames += frames
             sampleRate = rate
@@ -271,13 +261,6 @@ internal object InProcessDecoder {
         fun release() {
             runCatching { decoder?.release() }
             decoder = null
-        }
-
-        /** Pre-skip from the OpusHead header (bytes 10–11, little-endian, in 48 kHz samples). */
-        private fun opusPreSkip(format: Format): Int {
-            val head = format.initializationData.firstOrNull() ?: return 0
-            if (head.size < 12) return 0
-            return (head[10].toInt() and 0xFF) or ((head[11].toInt() and 0xFF) shl 8)
         }
     }
 }
