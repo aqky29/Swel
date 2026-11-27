@@ -83,6 +83,15 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.runtime.DisposableEffect
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.view.WindowManager
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import androidx.compose.ui.text.TextStyle
@@ -215,6 +224,7 @@ private const val MORPH_EFFECT_FRACTION_EPSILON = 0.02f
  *    input difokuskan, kolom bergeser ke `left = 0.dp` dan tombol kaca bulat `DismissPill` (`×`)
  *    memekar di ujung kanan.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LiquidGlassSearchableTabBar(
     uiState: NavbarUiState,
@@ -250,6 +260,47 @@ fun LiquidGlassSearchableTabBar(
     // keyboard ikut turun alih-alih tetap mengetik ke field yang tersembunyi.
     LaunchedEffect(uiState.isSearchCovered) {
         if (uiState.isSearchCovered) focusManager.clearFocus()
+    }
+
+    // Kolom cari ada di dasar layar, jadi jendela harus mengecil untuk keyboard, bukan
+    // digeser. Mode bawaan activity (unspecified -> pan) menggeser seluruh layar ke atas
+    // DAN imePadding mengangkat bar lagi, sehingga bar melayang jauh di atas keyboard dan
+    // top bar terdorong keluar layar. Hanya selama Search terbuka; layar lain tetap seperti semula.
+    val view = LocalView.current
+    DisposableEffect(view, uiState.isSearchActive) {
+        val window = view.context.findActivity()?.window
+        if (!uiState.isSearchActive || window == null) return@DisposableEffect onDispose { }
+        val previous = window.attributes.softInputMode
+        window.setSoftInputMode(
+            (previous and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        onDispose { window.setSoftInputMode(previous) }
+    }
+
+    // Seperti iOS: keyboard turun = kolom melepas fokus. Tanpa ini fokus tertinggal setelah
+    // keyboard ditutup (gestur kembali), sehingga tombol × tetap ada dan mini player hilang.
+    val imeVisible = WindowInsets.isImeVisible
+    var imeShownWhileFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible, uiState.isSearchFocused) {
+        when {
+            !uiState.isSearchFocused -> imeShownWhileFocused = false
+            imeVisible -> imeShownWhileFocused = true
+            imeShownWhileFocused -> {
+                imeShownWhileFocused = false
+                focusManager.clearFocus()
+            }
+        }
+    }
+    // Lagu dari hasil pencarian mulai diputar: selesai mencari, keyboard turun dan mini
+    // player (yang disembunyikan selama kolom fokus) muncul menampilkan lagunya.
+    val songId = currentSong?.videoId
+    var lastSongId by remember { mutableStateOf(songId) }
+    LaunchedEffect(songId) {
+        if (songId != lastSongId) {
+            lastSongId = songId
+            if (uiState.isSearchFocused) focusManager.clearFocus()
+        }
     }
 
     BoxWithConstraints(
@@ -792,6 +843,12 @@ fun LiquidGlassSearchableTabBar(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 /** Letak mini player pada satu frame morph, lihat [SearchableBarMorphCalculator.computeAccessoryMorphFrame]. */
