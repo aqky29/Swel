@@ -1,0 +1,55 @@
+name: Automix Test Build
+
+# A test APK built here instead of on a laptop: the dev benchmark build (R8,
+# not debuggable, as users get it) for arm64 only, plus the unit tests.
+# Installs as com.dev.bitchord.benchmark, next to the dev and prod apps.
+on:
+  push:
+    branches: ['automix-**']
+  workflow_dispatch:
+
+concurrency:
+  group: automix-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write local.properties
+        run: |
+          echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
+          echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
+          echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
+
+      - run: chmod +x gradlew
+
+      - name: Unit tests
+        run: ./gradlew :app:testDevDebugUnitTest -Pbitchord.abis=arm64-v8a -Pbitchord.bundleWear=false
+
+      - name: Build dev benchmark APK (arm64)
+        run: ./gradlew :app:assembleDevBenchmark -Pbitchord.abis=arm64-v8a -Pbitchord.bundleWear=false
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: swel-dev-benchmark-arm64
+          path: app/build/outputs/apk/dev/benchmark/*.apk
+          retention-days: 7
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: app/build/reports/tests/
