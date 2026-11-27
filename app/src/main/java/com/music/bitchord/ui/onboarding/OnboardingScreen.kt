@@ -131,11 +131,19 @@ fun OnboardingScreen(
             // away, which is where a thumb goes to dismiss one.
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
+        // Unblurred. This mesh never rests — it orbits and crossfades without
+        // end — so a blur here is a full-screen RenderEffect re-run every
+        // frame for as long as the welcome is up, the case the mesh's own
+        // note calls the most expensive thing in the app. The blobs already
+        // fall off along smootherstep (what the mesh draws below API 31, where
+        // blur is a no-op), so dropping it costs next to nothing visually and
+        // leaves four radial gradients a frame.
         MeshGradientBackground(
             palette = palette,
             trackKey = page,
             continuous = true,
             driftMillis = 6_000,
+            blurRadius = 0.dp,
             colorFadeMillis = MESH_CYCLE_MILLIS,
         )
         // The mesh carries its own light scrim for a player's controls; two
@@ -226,7 +234,7 @@ private fun ColumnScope.NamePage(
             Image(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
-                modifier = Modifier.size(width = 46.dp, height = 30.dp),
+                modifier = Modifier.size(30.dp),
             )
         }
     }

@@ -609,8 +609,10 @@ internal fun CurrentLyricStrip(
     val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     var stripRtl by remember { mutableStateOf(false) }
     var activeText by remember { mutableStateOf("") }
-    if (isSynced) {
-        val clock = rememberLyricClock(trackKey, playhead, isPlaying)
+    // One clock for the strip and the line inside it. Each clock runs its own frame loop, and
+    // the line used to start a second one for the same track, playhead and transport.
+    val clock = if (isSynced) rememberLyricClock(trackKey, playhead, isPlaying) else null
+    if (clock != null) {
         val index by remember(lines) {
             derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
         }
@@ -644,8 +646,7 @@ internal fun CurrentLyricStrip(
                 CurrentLyricLine(
                     lines = lines,
                     trackKey = trackKey,
-                    playhead = playhead,
-                    isPlaying = isPlaying,
+                    clock = clock,
                     durationMs = durationMs,
                     onClick = onClick,
                     modifier = Modifier
@@ -2810,6 +2811,9 @@ private const val LYRIC_FADE_FRACTION = 0.28f
 private const val LYRIC_FADE_MIN_MS = 160f
 private const val LYRIC_FADE_MAX_MS = 700f
 
+/** The strip's line at rest, before its end fade starts. */
+private const val LYRIC_STRIP_ALPHA = 0.78f
+
 /**
  * The single lyric line above the scrubber.
  *
@@ -2821,13 +2825,12 @@ private const val LYRIC_FADE_MAX_MS = 700f
 private fun CurrentLyricLine(
     lines: List<LyricLine>,
     trackKey: Any,
-    playhead: LyricPlayhead,
-    isPlaying: Boolean,
+    /** The strip's clock; null exactly when [lines] are not synced. */
+    clock: MutableLongState?,
     durationMs: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val isSynced = remember(lines) { lines.any { it.timeMs > 0L } }
     // One line box whatever the script: left to the font, a Devanagari or
     // Gurmukhi line is taller than a Latin one and the credits and artwork
     // above this strip shift up and down as lines change language.
@@ -2838,7 +2841,7 @@ private fun CurrentLyricLine(
             trim = LineHeightStyle.Trim.None,
         ),
     )
-    if (!isSynced) {
+    if (clock == null) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
@@ -2871,8 +2874,6 @@ private fun CurrentLyricLine(
         }
         return
     }
-
-    val clock = rememberLyricClock(trackKey, playhead, isPlaying)
 
     val index by remember(lines) {
         derivedStateOf { lines.indexOfLast { it.timeMs <= clock.longValue } }
@@ -2967,15 +2968,26 @@ private fun CurrentLyricLine(
             // slides off, and the one arriving is at full strength from its
             // first frame. A single fade on the row would hand the old line the
             // new line's alpha the instant the index changed.
+            val start = lines.getOrNull(itemIndex)?.timeMs ?: 0L
+            val end = lines.getOrNull(itemIndex + 1)?.timeMs
+                ?: durationMs.takeIf { it > start }
+                ?: (start + 4_000L)
+            val fade = ((end - start) * LYRIC_FADE_FRACTION)
+                .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
+            // Flips once per line. Until then the alpha is the same on every frame, so it is
+            // read without touching the clock: a draw that reads the clock is redrawn on every
+            // frame, which held the whole player at the display's rate for the length of a song
+            // even on a line-synced lyric, where nothing moves until this fade.
+            val fadeStarted = remember(clock, end, fade) {
+                derivedStateOf { end - clock.longValue < fade }
+            }
             val lineAlpha: () -> Float = {
-                val start = lines.getOrNull(itemIndex)?.timeMs ?: 0L
-                val end = lines.getOrNull(itemIndex + 1)?.timeMs
-                    ?: durationMs.takeIf { it > start }
-                    ?: (start + 4_000L)
-                val fade = ((end - start) * LYRIC_FADE_FRACTION)
-                    .coerceIn(LYRIC_FADE_MIN_MS, LYRIC_FADE_MAX_MS)
-                val remaining = (end - clock.longValue).toFloat()
-                0.78f * (remaining / fade).coerceIn(0f, 1f)
+                if (!fadeStarted.value) {
+                    LYRIC_STRIP_ALPHA
+                } else {
+                    val remaining = (end - clock.longValue).toFloat()
+                    LYRIC_STRIP_ALPHA * (remaining / fade).coerceIn(0f, 1f)
+                }
             }
             val fading = if (!itemInstrumental && swept != null && itemIndex == index && glow > 0.01f) {
                 Modifier.alphaLayerWithOutset(alpha = lineAlpha, outset = GLOW_ROOM)

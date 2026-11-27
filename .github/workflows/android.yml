@@ -21,36 +21,49 @@ jobs:
         cache: gradle
 
     - name: Setup Secrets (Keystore & local.properties)
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
         echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" > local.properties
         echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> local.properties
         echo "LISTEN_TOGETHER_SERVER=${{ secrets.LISTEN_TOGETHER_SERVER }}" >> local.properties
 
-        echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bitchord-release.jks
-        {
-          echo "storeFile=bitchord-release.jks"
-          echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}"
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
-        } > keystore.properties
+        if [ -n "$KEYSTORE_BASE64" ]; then
+          echo "$KEYSTORE_BASE64" | base64 -d > swel-release.jks
+          {
+            echo "storeFile=swel-release.jks"
+            echo "storePassword=${KEYSTORE_PASSWORD}"
+            echo "keyAlias=${KEY_ALIAS}"
+            echo "keyPassword=${KEY_PASSWORD}"
+          } > keystore.properties
+        fi
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Build Signed Prod Release APK
-      run: ./gradlew assembleProdRelease
+    - name: Build Android Mobile Prod Release APK
+      run: ./gradlew :app:assembleProdRelease -Pbitchord.bundleWear=false
+
+    - name: Prepare Release-Named APKs
+      run: |
+        VERSION=$(sed -n 's/.*extra\["bitchordVersionName"\] = "\([^"]*\)".*/\1/p' build.gradle.kts)
+        mkdir -p release-apks
+        for apk in app/build/outputs/apk/prod/release/*.apk; do
+          base=$(basename "$apk")
+          case "$base" in
+            *universal*) cp "$apk" "release-apks/Swel-v${VERSION}.apk" ;;
+            *arm64-v8a*) cp "$apk" "release-apks/Swel-v${VERSION}_arm64-v8a.apk" ;;
+            *armeabi-v7a*) cp "$apk" "release-apks/Swel-v${VERSION}_armeabi-v7a.apk" ;;
+            *x86_64*) cp "$apk" "release-apks/Swel-v${VERSION}_x86_64.apk" ;;
+          esac
+        done
+        ls -lh release-apks
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: bitchord-prod-release-signed
-        path: app/build/outputs/apk/prod/release/*.apk
-
-    # Built by the same assembleProdRelease, with the same key. The watch app
-    # only pairs with a phone app signed by the same key, so a prod watch APK
-    # for these phone builds can only come from here, never a local build.
-    - name: Upload Wear OS APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: bitchord-wear-prod-release-signed
-        path: wearos/build/outputs/apk/prod/release/*.apk
+        name: swel-prod-release
+        path: release-apks/*.apk

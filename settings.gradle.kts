@@ -35,8 +35,10 @@ val androidSdk: String? = file("local.properties")
 
 if (androidSdk != null && file(androidSdk).isDirectory) {
     include(":app")
-    include(":tv")
-    include(":wearos")
+    // Mobile-only fork: keep tv/ and wearos/ folders intact for clean upstream
+    // merges, but exclude them from Gradle builds.
+    // include(":tv")
+    // include(":wearos")
 } else {
     logger.lifecycle("No Android SDK found — building the desktop targets only.")
 }

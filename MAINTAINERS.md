@@ -1,10 +1,18 @@
 # Maintainers
 
-This document lists the maintainers responsible for BitChord.
+This document lists the maintainers responsible for Swel.
 
 | Maintainer | GitHub | Responsibilities |
 |---|---|---|
-| Kushagra Singh | [@kushagrasinghx](https://github.com/kushagrasinghx) | Project creator, core architecture, release management, and PR reviews |
+| aqky29 | [@aqky29](https://github.com/aqky29) | Swel maintainer: direction, releases, and PR reviews |
+
+## Upstream
+
+Swel is a fork of [BitChord](https://github.com/kushagrasinghx/BitChord), which is maintained by:
+
+| Maintainer | GitHub | Responsibilities |
+|---|---|---|
+| Kushagra Singh | [@kushagrasinghx](https://github.com/kushagrasinghx) | BitChord creator, core architecture, release management, and PR reviews |
 
 ## Responsibilities
 

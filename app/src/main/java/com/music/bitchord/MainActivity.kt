@@ -611,14 +611,9 @@ private fun BitChordApp(
     // has its own bar for that, so the HUD stays out of its way.
     androidx.compose.runtime.SideEffect { VolumeHud.suppressed = showNowPlaying }
     // The Top Picks and mood artwork loop forever; nobody sees it with the
-    // app in the background or Now Playing pulled up over the page.
-    val appForeground = com.music.bitchord.ui.rememberIsForeground()
-    val artworkMotion = appForeground && !showNowPlaying
-    // Top Picks turns over each hour; coming back to the app after a
-    // turn-over is an open too.
-    LaunchedEffect(appForeground) {
-        if (appForeground) viewModel.refreshTopPicksIfStale()
-    }
+    // app in the background, Now Playing pulled up over the page, or the
+    // welcome standing opaque in front of all of it — see homeArtworkMotion.
+    val artworkMotion = homeArtworkMotion(showNowPlaying, viewModel)
     // Where the two ends of opening and closing the player meet: the mini
     // player's cover reports itself here, the sheet its offset, and the player
     // flies its artwork between them — see [PlayerDock].
@@ -6346,6 +6341,29 @@ private val explainedDownloadExclusions = java.util.Collections.synchronizedSet(
 
 /** UIKit's sheet curve: leaves at once, settles long — a sheet let go of, not pushed. */
 private val OnboardingDismissEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+/**
+ * Whether Home's looping artwork — the sign-in mesh, Top Picks, the playing
+ * bars — may move: only with the app in front, the player down, and the
+ * welcome gone. Home is composed and drawn under the welcome, which is
+ * opaque; left running, all of it was re-rendered every frame beneath a page
+ * that hides it, on top of the welcome's own mesh.
+ *
+ * Also where Top Picks is refreshed on coming back to the app: it turns over
+ * each hour, and returning after a turn-over is an open too.
+ *
+ * Out here rather than inline because [BitChordApp] sits at the JVM's 64 KB
+ * method limit; one more state read there tips it into "Method too large".
+ */
+@Composable
+private fun homeArtworkMotion(showNowPlaying: Boolean, viewModel: MainViewModel): Boolean {
+    val appForeground = com.music.bitchord.ui.rememberIsForeground()
+    LaunchedEffect(appForeground) {
+        if (appForeground) viewModel.refreshTopPicksIfStale()
+    }
+    val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
+    return appForeground && !showNowPlaying && onboardingComplete
+}
 
 private fun tween(durationMillis: Int) =
     androidx.compose.animation.core.tween<Float>(durationMillis)
