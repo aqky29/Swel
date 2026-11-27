@@ -83,7 +83,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // The shared trackers report model failures and their timings through
         // this; with no sink they went nowhere on the phone, which is how a
         // beat model that found nothing went unnoticed.
-        AnalysisLog.install { message, error -> Log.w(TAG, message, error) }
+        AnalysisLog.install { message, error -> Log.w(TAG, message, error); timingLog(message) } // TEMP(automix-bench)
         AutomixModels.install(context)
     }
 
@@ -1047,6 +1047,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * merely absent, and the only one that counts as a strike.
      */
     private fun analyze(trackId: String, uri: Uri, durationSeconds: Double): WholeTrack {
+        val analyzeStartedAt = SystemClock.elapsedRealtime() // TEMP(automix-bench)
         val copy = copyToRead(trackId, uri, durationSeconds) ?: return WholeTrack(null)
         // Recorded before the outcome is known, because what this gates is
         // whether a *written-off* track is worth reopening, and the answer is
@@ -1121,6 +1122,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         }
         if (stopped) return WholeTrack(null)
 
+        // TEMP(automix-bench)
+        timingLog("whole pass $trackId: ${SystemClock.elapsedRealtime() - analyzeStartedAt}ms, ${regions.size} windows, " +
+            "mode ${AppSettings.automixPerformanceMode.value}")
         val beats = seamBeats(regions)
         val headSide = beatSide(beats, 0.0, headEnd)
         val tailSide = beatSide(beats, tailStart, effectiveDuration)
@@ -1402,6 +1406,7 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
         // `vocalMask` below, which is where the analysis allocates most heavily and where the
         // process was dying. Same reasoning [derived] already had, one level further out.
         val inputs = regionInputs(stereo, seconds, deriveFeatures)
+        inputs.forModel?.let { benchOnce(stereo, it, actualStart) } // TEMP(automix-bench)
 
         val vocalValues = if (features != null) vocalValues(stereo) else null
         val grid = inputs.forModel?.let { tracker.track(it, offsetSeconds = actualStart) }
@@ -1416,6 +1421,65 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
             vocalWindow = vocalValues?.let { CurveWindow(actualStart, VocalSpectrogram.frameRate, it) },
             levelWindow = level,
         )
+    }
+
+    // TEMP(automix-bench): a one-off measurement on the first window analysed in this process.
+    // Each thread count gets its own pair of sessions; every result is compared against what
+    // the app's own sessions produced for the same window, so a speed-up that moved a beat
+    // shows up here as a non-zero diff.
+    @Volatile private var benchDone = false
+
+    private fun benchOnce(stereo: AudioDecoder.StereoPcm, forModel: FloatArray, offset: Double) {
+        if (benchDone || !VocalSpectrogram.available) return
+        benchDone = true
+        fun now() = SystemClock.elapsedRealtime()
+        val maxSeconds = (VocalTracker.FIXED_FRAMES - 2) * VocalSpectrogram.hop / VocalSpectrogram.sampleRate
+        val maxSamples = (maxSeconds * stereo.sampleRate).toInt().coerceAtMost(stereo.left.size)
+        val left = if (maxSamples < stereo.left.size) stereo.left.copyOf(maxSamples) else stereo.left
+        val right = if (maxSamples < stereo.right.size) stereo.right.copyOf(maxSamples) else stereo.right
+        val referenceGrid = tracker.track(forModel, offsetSeconds = offset)
+        val referenceVocals = vocals.track(left, right, stereo.sampleRate)
+        fun beatDiff(grid: BeatTracker.Grid?): String {
+            if (referenceGrid == null || grid == null) return "null(${referenceGrid != null}/${grid != null})"
+            if (grid.beats.size != referenceGrid.beats.size || grid.downbeats.size != referenceGrid.downbeats.size) {
+                return "count ${grid.beats.size}/${referenceGrid.beats.size} down ${grid.downbeats.size}/${referenceGrid.downbeats.size}"
+            }
+            val worst = grid.beats.indices.maxOfOrNull { abs(grid.beats[it] - referenceGrid.beats[it]) } ?: 0.0
+            return "%.4fms downbeatsSame=%b".format(Locale.ROOT, worst * 1000, grid.downbeats == referenceGrid.downbeats)
+        }
+        fun vocalDiff(values: FloatArray?): String {
+            if (referenceVocals == null || values == null || values.size != referenceVocals.size) return "mismatch"
+            return "%.6f".format(Locale.ROOT, values.indices.maxOf { abs(values[it] - referenceVocals[it]) })
+        }
+        timingLog("bench start: ${stereo.left.size / stereo.sampleRate}s window, app threads " +
+            "${AppSettings.automixPerformanceMode.value.inferenceThreads}, cores ${Runtime.getRuntime().availableProcessors()}")
+        for (threads in listOf(1, 2, 4, 6)) {
+            val beat = BeatTracker(modelPath = { AutomixModels.path(AutomixModels.BEAT) }, inferenceThreads = { threads })
+            val voc = VocalTracker(modelPath = { AutomixModels.path(AutomixModels.VOCALS) }, inferenceThreads = { threads })
+            try {
+                beat.track(forModel, offsetSeconds = offset)
+                voc.track(left, right, stereo.sampleRate)
+                val t0 = now()
+                val grid = beat.track(forModel, offsetSeconds = offset)
+                val t1 = now()
+                val vocal = voc.track(left, right, stereo.sampleRate)
+                val t2 = now()
+                var parallelVocal: FloatArray? = null
+                val helper = Thread { parallelVocal = voc.track(left, right, stereo.sampleRate) }
+                helper.start()
+                val parallelGrid = beat.track(forModel, offsetSeconds = offset)
+                helper.join()
+                val t3 = now()
+                timingLog("bench threads=$threads: beat ${t1 - t0}ms vocal ${t2 - t1}ms sequential ${t2 - t0}ms " +
+                    "parallel ${t3 - t2}ms | beatDiff ${beatDiff(grid)} parallelBeatDiff ${beatDiff(parallelGrid)} " +
+                    "vocalDiff ${vocalDiff(vocal)} parallelVocalDiff ${vocalDiff(parallelVocal)}")
+            } catch (error: Throwable) {
+                timingLog("bench threads=$threads failed: $error")
+            } finally {
+                beat.release()
+                voc.release()
+            }
+        }
     }
 
     /**
@@ -1728,4 +1792,9 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
          */
         const val HEAD_RETRY_GROWTH = 2
     }
+}
+
+/** TEMP(automix-bench): System.out, because R8 strips android.util.Log from this build. */
+private fun timingLog(message: String) {
+    System.out.println("AutomixTiming: $message")
 }
