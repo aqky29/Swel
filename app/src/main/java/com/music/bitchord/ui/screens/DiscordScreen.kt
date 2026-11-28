@@ -642,7 +642,7 @@ private fun RichPresencePreview(
                 enabled = true,
                 onClick = {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, DiscordRPC.PROJECT_URL.toUri()),
+                        Intent(Intent.ACTION_VIEW, DiscordRPC.WEBSITE_URL.toUri()),
                     )
                 },
             )

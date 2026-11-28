@@ -96,7 +96,7 @@ class DiscordRPC(
                 button2Text.ifEmpty { DEFAULT_BUTTON_2 },
                 song,
             )
-            buttonsList.add(resolvedText to PROJECT_URL)
+            buttonsList.add(resolvedText to WEBSITE_URL)
         }
 
         val type = when (activityType) {
@@ -153,7 +153,16 @@ class DiscordRPC(
         context.getString(R.string.app_name).removeSuffix(" Dev")
 
     companion object {
-        const val PROJECT_URL = "https://github.com/aqky29/Swel"
+        /**
+         * Where button 2 sends whoever clicks it. Discord takes exactly one URL per
+         * button, and it is baked in here, on the listener's phone, long before
+         * anyone clicks, so the desktop/mobile split cannot happen in the app. It
+         * happens at `/visit` via `vercel.json`: desktop browsers redirect to
+         * https://swel-website.vercel.app/, while mobile browsers redirect to
+         * https://github.com/aqky29/Swel/releases/latest (which GitHub falls back to
+         * the release list for while there is no release yet).
+         */
+        const val WEBSITE_URL = "https://swel-website.vercel.app/visit"
 
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
         const val DEFAULT_BUTTON_2 = "Visit Swel"
