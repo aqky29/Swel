@@ -62,8 +62,19 @@ jobs:
         done
         ls -lh release-apks
 
+    # Automix downloads its models from the latest release (AutomixModels.kt),
+    # so every release has to attach these two next to the APKs, named as
+    # they are here.
+    - name: Prepare Automix Models
+      run: |
+        cp app/src/main/assets/beat_this_final0_q8.onnx release-apks/model_beat_this_final0_q8.onnx
+        cp app/src/main/assets/vocals_umxhq_int8.onnx release-apks/model_vocals_umxhq_int8.onnx
+        ls -lh release-apks/model_*
+
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: swel-prod-release
-        path: release-apks/*.apk
+        path: |
+          release-apks/*.apk
+          release-apks/model_*.onnx
