@@ -106,7 +106,13 @@ class DiscordRPC(
             else -> Type.LISTENING
         }
 
-        val name = activityName.ifEmpty { appName() }
+        val appLabel = appName()
+        val name = activityName.ifEmpty { appLabel }
+        val artworkImage = song.artworkAt(ART_PX)
+            ?.let { youTubeThumbnailFallback(it) ?: it }
+            ?.takeIf { it.startsWith("http") }
+            ?.let(RpcImage::ExternalImage)
+        val appIconImage = RpcImage.ExternalImage(DiscordApplication.ICON_URL)
 
         setActivity(
             name = name,
@@ -117,21 +123,18 @@ class DiscordRPC(
             // thumbnail our lists use is 160px and reads soft blown up to the
             // 96dp sleeve in a presence card.
             //
-            // A track with no artwork — or with artwork Discord can't reach,
-            // which is anything that isn't an http URL — sends none, and Discord
-            // draws the Swel application's own icon in its place.
             // Discord fetches it with no fallback, so a YouTube cover goes at
             // the size every video has rather than one an old upload 404s on.
-            largeImage = song.artworkAt(ART_PX)
-                ?.let { youTubeThumbnailFallback(it) ?: it }
-                ?.takeIf { it.startsWith("http") }
-                ?.let(RpcImage::ExternalImage),
-            smallImage = null,
+            // When artwork is available, Swel's app logo appears as the circular
+            // small_image badge in the corner; when a track has no artwork, the
+            // app logo fills large_image instead.
+            largeImage = artworkImage ?: appIconImage,
+            smallImage = if (artworkImage != null) appIconImage else null,
             // The card's optional third information line. Kept absent for
             // ordinary lossy streams so Discord only calls attention to a
             // measured premium format.
             largeText = audioQuality,
-            smallText = null,
+            smallText = if (artworkImage != null) appLabel else null,
             buttons = if (buttonsList.isNotEmpty()) buttonsList else null,
             type = type,
             statusDisplayType = if (useDetails) StatusDisplayType.DETAILS else StatusDisplayType.STATE,

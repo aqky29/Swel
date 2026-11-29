@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -566,20 +569,52 @@ private fun RichPresencePreview(
 
         Row(verticalAlignment = Alignment.Top) {
             val artShape = RoundedCornerShape(6.dp)
-            if (song?.thumbnailUrl != null) {
-                AsyncImage(
-                    model = song.artworkAt(CARD_ART_PX),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(84.dp).clip(artShape).thumbnailBorder(artShape),
-                )
-            } else {
-                Box(
-                    Modifier
-                        .size(84.dp)
-                        .clip(artShape)
-                        .background(MaterialTheme.colorScheme.outline),
-                )
+            val cardColor = MaterialTheme.colorScheme.surfaceVariant
+            val appBadgeBg = Brush.verticalGradient(listOf(Color(0xFF232325), Color(0xFF000000)))
+            val swelMark = ImageVector.vectorResource(R.drawable.ic_logo)
+            Box(Modifier.size(84.dp)) {
+                if (song?.thumbnailUrl != null) {
+                    AsyncImage(
+                        model = song.artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(84.dp).clip(artShape).thumbnailBorder(artShape),
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 4.dp, y = 4.dp)
+                            .size(26.dp)
+                            .border(2.5.dp, cardColor, CircleShape)
+                            .padding(2.5.dp)
+                            .clip(CircleShape)
+                            .background(appBadgeBg),
+                    ) {
+                        Icon(
+                            imageVector = swelMark,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                } else {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(artShape)
+                            .background(appBadgeBg)
+                            .thumbnailBorder(artShape),
+                    ) {
+                        Icon(
+                            imageVector = swelMark,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(42.dp),
+                        )
+                    }
+                }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

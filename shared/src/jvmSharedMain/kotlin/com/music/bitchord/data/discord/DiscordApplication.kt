@@ -14,4 +14,11 @@ package com.music.bitchord.data.discord
  */
 object DiscordApplication {
     const val ID = "1575764776468881549"
+
+    /**
+     * Swel's registered Discord application icon, sent as `small_image` on
+     * track presences (and as `large_image` when a track has no artwork).
+     */
+    const val ICON_URL =
+        "https://cdn.discordapp.com/app-icons/$ID/821b3e5f06d0ae8ab74266872e34fe27.png?size=256"
 }
