@@ -38,16 +38,21 @@ object AutomixModels {
     class Model(val fileName: String, val bytes: Long, val sha256: String)
 
     /**
-     * The weights come from the latest app release, attached as
+     * The weights come from Swel's own latest release, attached as
      * `model_<file>` so they list below the APKs. Every release must attach
      * both files under those names, or Automix cannot download them until one
      * does (the update checker only picks up `.apk` assets, so they never
-     * confuse it). A copy is only kept if it matches the size and SHA-256
+     * confuse it). The release workflow puts them in its artifact next to the
+     * APKs for that. A copy is only kept if it matches the size and SHA-256
      * below, so new weights need a new app version, not just new assets. On
      * disk they keep the plain names.
+     *
+     * Not upstream BitChord's releases: what those attach is up to upstream,
+     * and a release there without these exact files would quietly leave
+     * Automix on plain crossfades for every new install.
      */
     private const val RELEASE_URL =
-        "https://github.com/kushagrasinghx/BitChord/releases/latest/download/model_"
+        "https://github.com/aqky29/Swel/releases/latest/download/model_"
 
     val BEAT = Model(
         BeatTracker.MODEL_ASSET,
